@@ -313,6 +313,11 @@
       "base": "Base",
       "perks": "Perks and mods",
       "total": "Total"
+    },
+    "blocked": {
+      "duplicate": "Already equipped in another slot",
+      "energy": "Not enough armor energy",
+      "catalyst": "Catalyst not completed"
     }
   },
   "search": {

@@ -88,7 +88,7 @@ export function armorModSocketIndexes(
 }
 
 /** Les index de sockets d'attributs d'un artéfact, dans l'ordre du manifeste. */
-function artifactSocketIndexes(
+export function artifactSocketIndexes(
     def: InventoryItemDefinition | undefined,
 ): number[] {
     return (def?.sockets?.socketCategories ?? [])
@@ -108,6 +108,13 @@ function artifactSocketIndexes(
  *
  * Le test est restreint aux artéfacts : ailleurs, deux sockets qui accepteraient
  * le même plug tirent de pools distincts, et rien n'interdit le doublon.
+ *
+ * **Le plug d'origine — « Mod d'artéfact vide » — n'est jamais un doublon** :
+ * un artéfact a autant d'emplacements vides qu'il veut. Le prendre pour un
+ * attribut déjà porté faisait « libérer » un autre socket vide en y réinsérant
+ * ce même plug, ce que Bungie refuse (`DestinySocketAlreadyHasPlug`) : tout
+ * emplacement de groupe vidant un socket d'artéfact échouait dès qu'un autre
+ * était déjà vide.
  */
 export function artifactDuplicateSocket(
     def: InventoryItemDefinition | undefined,
@@ -119,6 +126,7 @@ export function artifactDuplicateSocket(
     // Le socket visé doit être un socket d'attribut d'artéfact : la
     // réinitialisation, elle, a sa propre catégorie et son propre plug.
     if (!indexes.includes(socketIndex)) return undefined;
+    if (plugItemHash === socketInitialPlug(def, socketIndex)) return undefined;
 
     return indexes.find(
         (index) => index !== socketIndex && sockets[index] === plugItemHash,

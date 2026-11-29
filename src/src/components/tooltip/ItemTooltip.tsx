@@ -338,6 +338,9 @@ function PerkColumns({
                                     // Seules ces colonnes contiennent des attributs
                                     // améliorés ; ailleurs le marquage n'a pas de sens.
                                     markEnhanced
+                                    // Une refonte (« Refit ») est ici une perk parmi
+                                    // d'autres — voir `PlugTooltip`.
+                                    catalystPerks={false}
                                     onEquip={
                                         write && changeable && hash !== equippedHash
                                             ? () => write(column.socketIndex, hash)
@@ -643,6 +646,15 @@ export function ItemTooltip({
     }, [detail?.sockets, pending]);
     const liveLocks = useFragmentLocks(def, shownSockets);
 
+    // Ce que le sélecteur juge pour griser ses options : les attributs montrés
+    // — un aspect qu'on vient de choisir doit griser son double sur-le-champ.
+    const energyCapacity = detail?.instance?.energy?.energyCapacity;
+    const plugObjectives = detail?.plugObjectives;
+    const pickerItemState = useMemo(
+        () => ({def, sockets: shownSockets, energyCapacity, objectives: plugObjectives}),
+        [def, shownSockets, energyCapacity, plugObjectives],
+    );
+
     // Statistiques décomposées (base, attributs et mods, pièce maîtresse) et
     // recalculées sur les attributs montrés : elles suivent un changement sans
     // attendre Bungie. Armes et armures seulement — une doctrine n'expose que
@@ -820,6 +832,7 @@ export function ItemTooltip({
                         : new Set(detail?.disabledSockets ?? [])),
                 pending,
                 onPick: snapshotEdit?.onPick,
+                itemState: pickerItemState,
             }}
         >
         <div

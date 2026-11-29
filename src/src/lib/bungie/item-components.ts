@@ -94,6 +94,10 @@ export interface ItemDetail {
    * est conservé : c'est lui qui identifie le compte-frags (sa catégorie de
    * plug), là où le niveau d'arme se reconnaît à l'`uiLabel` de son objectif.
    *
+   * S'y ajoutent les plugs **pas encore insérables faute d'objectif rempli** :
+   * le catalyseur d'une exotique de l'an 2 et suivants, dont la progression
+   * vit sur le plug lui-même tant qu'il n'est pas inséré.
+   *
    * Absent quand l'objet n'en a aucun — voir `trimPlugObjectives`.
    */
   plugObjectives?: Record<string, PlugObjective[]>;
@@ -114,7 +118,7 @@ interface RawSockets {
   sockets: { plugHash?: number; isEnabled: boolean; isVisible: boolean }[];
 }
 interface RawReusablePlugs {
-  plugs: Record<string, { plugItemHash: number }[]>;
+  plugs: Record<string, { plugItemHash: number; canInsert?: boolean }[]>;
 }
 interface RawPlugObjectives {
   objectivesPerPlug: Record<
@@ -192,15 +196,29 @@ export function trimReusablePlugs(
  * Mémentos — de quoi afficher le mauvais compteur, et de quoi alourdir la
  * réponse pour rien. Mesuré sur un compte : 923 objets concernés, l'essentiel
  * étant des options jamais équipées.
+ *
+ * Une exception, étroite : l'option que Bungie déclare **non insérable**
+ * (`canInsert: false` dans les plugs réutilisables) et dont un objectif reste
+ * à remplir. C'est la forme exacte d'un catalyseur pas encore terminé — l'API
+ * refuse son insertion, et sa progression n'existe nulle part ailleurs. Les
+ * variantes de compte-frags et les mémentos, eux, sont insérables : ils restent
+ * écartés, et le poids de la réponse avec eux.
  */
 export function trimPlugObjectives(
   raw: RawPlugObjectives | undefined,
   sockets: RawSockets | undefined,
+  reusable?: RawReusablePlugs,
 ): Record<string, PlugObjective[]> {
-  const equipped = new Set(
+  const kept = new Set(
     (sockets?.sockets ?? [])
       .map((socket) => socket.plugHash)
       .filter((hash): hash is number => Boolean(hash)),
+  );
+  const locked = new Set(
+    Object.values(reusable?.plugs ?? {})
+      .flat()
+      .filter((plug) => plug.canInsert === false)
+      .map((plug) => plug.plugItemHash),
   );
 
   const out: Record<string, PlugObjective[]> = {};
@@ -208,7 +226,13 @@ export function trimPlugObjectives(
     raw?.objectivesPerPlug ?? {},
   )) {
     if (objectives.length === 0) continue;
-    if (!equipped.has(Number(plugHash))) continue;
+    const hash = Number(plugHash);
+    const unfinished =
+      locked.has(hash) &&
+      objectives.some(
+        (objective) => (objective.progress ?? 0) < objective.completionValue,
+      );
+    if (!kept.has(hash) && !unfinished) continue;
     out[plugHash] = objectives.map((objective) => ({
       objectiveHash: objective.objectiveHash,
       progress: objective.progress ?? 0,
@@ -254,7 +278,11 @@ export function buildItemDetails(
   for (const id of ids) {
     const disabledSockets = trimDisabledSockets(sockets[id]);
     const hiddenSockets = trimHiddenSockets(sockets[id]);
-    const plugObjectives = trimPlugObjectives(objectives[id], sockets[id]);
+    const plugObjectives = trimPlugObjectives(
+      objectives[id],
+      sockets[id],
+      plugs[id],
+    );
     out[id] = {
       instance: trimInstance(instances[id]),
       stats: trimStats(stats[id]),

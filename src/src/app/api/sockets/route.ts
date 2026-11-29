@@ -53,7 +53,14 @@ export async function POST(request: Request) {
         message: err.message,
         throttleSeconds: err.throttleSeconds,
       };
-      console.error("Insertion de plug refusée:", err.message);
+      // La demande accompagne le motif : un refus comme
+      // `DestinySocketAlreadyHasPlug` ne se diagnostique qu'en sachant quel
+      // attribut visait quel socket.
+      console.error(
+        `Insertion de plug refusée (${err.errorStatus ?? "?"}) — objet ${body.itemInstanceId}, ` +
+          `socket ${body.socketIndex}, plug ${body.plugItemHash}:`,
+        err.message,
+      );
       return NextResponse.json(
         { error },
         // 409 : l'état du compte s'oppose à l'action, ce n'est pas une panne

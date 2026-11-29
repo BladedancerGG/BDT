@@ -1,0 +1,50 @@
+@use "../abstracts/mixins" as m;
+
+// Avancement d'un catalyseur d'exotique inachevé, entre la description et les
+// perks de son infobulle (`plug-tooltip`). Même principe que la ligne de niveau de
+// `weapon-summary` : la barre remplit le fond de la ligne.
+
+.catalyst-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-top: 0.5rem;
+
+  &__row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    overflow: hidden;
+    // Pas de `--tooltip-pad` ici : l'infobulle de plug est rendue dans un
+    // portail, hors de `.item-tooltip` qui la définit.
+    padding-left: 0.5rem;
+    font-size: 0.85rem;
+    background-color: var(--color-panel-alt);
+  }
+
+  // Sous le libellé et la valeur, tous deux en position: relative
+  &__fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: var(--catalyst-pct, 0%);
+    // Doré, comme le cadre d'un catalyseur terminé
+    background-color: color-mix(in srgb, var(--color-accent) 55%, transparent);
+  }
+
+  &__label {
+    position: relative;
+    flex: 1;
+    @include m.truncate;
+    text-shadow: #000a 1px 1px 0;
+  }
+
+  &__value {
+    position: relative;
+    flex-shrink: 0;
+    padding-right: 5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-shadow: #000a 1px 1px 0;
+  }
+}

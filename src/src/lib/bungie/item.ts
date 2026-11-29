@@ -54,6 +54,7 @@ export async function getItemDetail(
     plugObjectives: trimPlugObjectives(
       data.plugObjectives?.data,
       data.sockets?.data,
+      data.reusablePlugs?.data,
     ),
   };
 }

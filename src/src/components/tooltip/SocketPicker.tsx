@@ -4,14 +4,17 @@ import {createContext, useCallback, useContext, useMemo, useState} from "react";
 import {useTranslations} from "next-intl";
 import {useDefinition} from "@/lib/manifest/use-definition";
 import type {InventoryItemDefinition} from "@/lib/destiny/types";
+import type {ItemDetail} from "@/lib/bungie/item";
 import {usePlugCatalog, type SocketColumn} from "@/lib/destiny/use-sockets";
 import {isSearchablePlugFamily} from "@/lib/destiny/plug-families";
 import {useHoverless} from "@/lib/ui/use-media-query";
 import {
+    armorModSocketIndexes,
     isCompletedCatalystPlug,
     isExoticCatalystPlug,
     isFixedPlug,
 } from "@/lib/destiny/sockets";
+import {blockedPlugs, type PlugBlock} from "@/lib/destiny/plug-blocking";
 import {isMasterwork} from "@/lib/destiny/overlays";
 import {normalizeText} from "@/lib/search/keywords";
 import {useInsertPlanner} from "@/lib/actions/use-insert-planner";
@@ -36,6 +39,28 @@ import {PlugIcon} from "./PlugIcon";
  * contenu du tableau, un littéral recréé à chaque fois relancerait sa lecture.
  */
 const NO_OPTIONS: number[] = [];
+
+/**
+ * L'objet tel que l'infobulle le montre : de quoi griser les options que le jeu
+ * refuserait (voir `blockedPlugs`).
+ */
+export interface PickerItemState {
+    def: InventoryItemDefinition | undefined;
+    /**
+     * Attributs **montrés**, indexés par index de socket : insertions en file
+     * et instantané de groupe compris. C'est contre eux que se juge un doublon
+     * ou un manque d'énergie — pas contre le dernier profil rendu par Bungie,
+     * qui ignorerait le choix qu'on vient de faire.
+     */
+    sockets: readonly number[] | undefined;
+    /** Énergie totale d'une armure — voir `PlugBlockContext.energyCapacity` */
+    energyCapacity?: number;
+    /**
+     * Objectifs des plugs, tels que les renvoie l'API : un catalyseur inachevé
+     * s'y reconnaît (voir `PlugBlockContext.objectives`).
+     */
+    objectives?: ItemDetail["plugObjectives"];
+}
 
 /** Le socket dont le sélecteur est ouvert. */
 export interface PickerTarget extends SocketColumn {
@@ -85,6 +110,11 @@ interface SocketPickerValue {
      * ne tient que d'un instantané — voir `useSnapshotOnly`.
      */
     readOnly?: boolean;
+    /**
+     * De quoi griser les options refusées. Absent, rien n'est grisé : c'est
+     * Bungie qui tranchera au moment de l'insertion.
+     */
+    itemState?: PickerItemState;
 }
 
 const SocketPickerContext = createContext<SocketPickerValue>({
@@ -215,7 +245,8 @@ export function PlugSlot({
     /** Voir `PlugIcon` — support sous les icônes en simple tracé */
     surface?: boolean;
 }) {
-    const {item, target, toggle, disabled, pending, readOnly} = useSocketPicker();
+    const {item, target, toggle, disabled, pending, readOnly, itemState} =
+        useSocketPicker();
     // L'attribut en file prend la place de celui rendu par l'API : l'emplacement
     // montre ce que l'utilisateur vient de choisir, pas ce qu'il remplace.
     const pendingHash = pending.get(column.socketIndex);
@@ -282,6 +313,12 @@ export function PlugSlot({
             browseLabel={browseLabel}
             selected={target?.socketIndex === column.socketIndex}
             busy={pendingHash !== undefined}
+            // Le plug « à compléter » d'un catalyseur de l'an 1 est celui en
+            // place : c'est son infobulle qui montre la progression.
+            objectives={itemState?.objectives?.[shownHash]}
+            // Un attribut d'arme (seuls ils sont marqués) : refonte comprise,
+            // pas de perks détaillées — voir `PlugTooltip`.
+            catalystPerks={!markEnhanced}
         />
     );
 }
@@ -332,10 +369,43 @@ export function SocketPicker({
 }) {
     const t = useTranslations("actions");
     const tItem = useTranslations("item");
-    const {item, pending} = useSocketPicker();
+    const {item, pending, itemState} = useSocketPicker();
     const write = usePlugWriter(item);
     // Une seule lecture du manifeste pour toute la grille, recherche comprise
     const {defs, search} = usePlugCatalog(target.options);
+
+    // Les mods des AUTRES emplacements : leur coût décide de l'énergie qui
+    // reste. Lus seulement pour un socket de mod d'armure — une poignée de
+    // hashes, sans perk à suivre (un mod porte sa propre description).
+    const modHashes = useMemo(() => {
+        const sockets = itemState?.sockets;
+        if (!sockets || itemState?.energyCapacity === undefined) return NO_OPTIONS;
+        const indexes = armorModSocketIndexes(itemState.def);
+        if (!indexes.includes(target.socketIndex)) return NO_OPTIONS;
+        return indexes
+            .filter((index) => index !== target.socketIndex && sockets[index] > 0)
+            .map((index) => sockets[index]);
+    }, [itemState, target.socketIndex]);
+    const {defs: modDefs} = usePlugCatalog(modHashes);
+
+    // Options que le jeu refuserait : grisées et inertes, plutôt que proposées
+    // pour un refus de Bungie quelques secondes plus tard.
+    const blocked = useMemo(() => {
+        if (!itemState?.sockets) return new Map<number, PlugBlock>();
+        return blockedPlugs(
+            {
+                def: itemState.def,
+                sockets: itemState.sockets,
+                energyCapacity: itemState.energyCapacity,
+                costOf: (hash) =>
+                    (defs.get(hash) ?? modDefs.get(hash))?.plug?.energyCost?.energyCost ?? 0,
+                objectives: itemState.objectives,
+                isCatalyst: (hash) => isExoticCatalystPlug(defs.get(hash)),
+            },
+            target.socketIndex,
+            target.options,
+        );
+    }, [itemState, target.socketIndex, target.options, defs, modDefs]);
 
     const [query, setQuery] = useState("");
 
@@ -401,21 +471,26 @@ export function SocketPicker({
             )}
 
             <div className="socket-picker__grid">
-                {options.map((hash) => (
-                    <PlugIcon
-                        key={hash}
-                        hash={hash}
-                        def={defs.get(hash)}
-                        square={target.square}
-                        state={hash === equippedHash ? "equipped" : "available"}
-                        onEquip={
-                            write && hash !== equippedHash
-                                ? () => write(target.socketIndex, hash)
-                                : undefined
-                        }
-                        busy={pending.get(target.socketIndex) === hash}
-                    />
-                ))}
+                {options.map((hash) => {
+                    const block = blocked.get(hash);
+                    return (
+                        <PlugIcon
+                            key={hash}
+                            hash={hash}
+                            def={defs.get(hash)}
+                            square={target.square}
+                            state={hash === equippedHash ? "equipped" : "available"}
+                            onEquip={
+                                write && hash !== equippedHash && !block
+                                    ? () => write(target.socketIndex, hash)
+                                    : undefined
+                            }
+                            blocked={block}
+                            busy={pending.get(target.socketIndex) === hash}
+                            objectives={itemState?.objectives?.[hash]}
+                        />
+                    );
+                })}
             </div>
 
             {(error || failure) && (

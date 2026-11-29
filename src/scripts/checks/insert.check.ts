@@ -60,6 +60,11 @@ check("… la seconde est l'insertion voulue",
     [moved[1].socketIndex, moved[1].plugItemHash], [0, 300]);
 check("artéfact sans doublon : une requête",
     planInsert(art([EMPTY_MOD, EMPTY_MOD, EMPTY_MOD, EMPTY_MOD]), req(0, 300)).length, 1);
+// Relevé sur un vrai équipement de groupe : vider le socket 6 alors que le 1
+// l'est déjà réinsérait le plug vide au socket 1 — `DestinySocketAlreadyHasPlug`.
+check("vider un socket quand un autre est déjà vide : une seule requête",
+    planInsert(art([100, EMPTY_MOD, 300, 400]), req(3, EMPTY_MOD)),
+    [req(3, EMPTY_MOD)]);
 check("le socket de réinitialisation n'est pas concerné",
     planInsert(art([EMPTY_MOD, EMPTY_MOD, EMPTY_MOD, EMPTY_MOD]), req(4, 888)).length, 1);
 

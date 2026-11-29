@@ -128,6 +128,24 @@ export function EquipmentPlugs({
     // même objet n'auraient rien à voir avec ce qu'on édite.
     const {pending, error, failure} = snapshot ? NEUTRAL_PLUG_QUEUE : queued;
 
+    // Les attributs montrés, pour griser ce que le sélecteur refuserait —
+    // la même règle que l'infobulle (voir `PickerItemState`). L'instantané
+    // est déjà complet : `useSnapshotEdit` y reporte ceux de l'objet là où il
+    // n'a rien enregistré.
+    const energyCapacity = detail?.instance?.energy?.energyCapacity;
+    const itemState = useMemo(() => {
+        const base = snapshot?.sockets ?? detail?.sockets;
+        let sockets = base;
+        if (base && pending.size > 0) {
+            const next = [...base];
+            for (const [socketIndex, plugHash] of pending) next[socketIndex] = plugHash;
+            sockets = next;
+        }
+        // Les objectifs restent ceux du profil, même devant un instantané : un
+        // catalyseur inachevé l'est sur l'arme réelle, quoi qu'enregistre le groupe.
+        return {def, sockets, energyCapacity, objectives: detail?.plugObjectives};
+    }, [def, snapshot?.sockets, detail?.sockets, pending, energyCapacity, detail?.plugObjectives]);
+
     // Le panneau s'ancre au bloc d'attributs et non à l'icône cliquée : il tient
     // ainsi la même place d'un emplacement à l'autre, au lieu de sauter le long
     // de la ligne.
@@ -204,6 +222,7 @@ export function EquipmentPlugs({
                         : new Set(detail?.disabledSockets ?? [])),
                 pending,
                 onPick: snapshot?.onPick,
+                itemState,
             }}
         >
             <div

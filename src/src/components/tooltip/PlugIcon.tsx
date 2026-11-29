@@ -18,9 +18,11 @@ import {useHoverless} from "@/lib/ui/use-media-query";
 import type {InventoryItemDefinition} from "@/lib/destiny/types";
 import {BUNGIE_ROOT, TIER} from "@/lib/destiny/display";
 import {displayedEnergyCost, isEnhancedPlug} from "@/lib/destiny/sockets";
+import type {PlugBlock} from "@/lib/destiny/plug-blocking";
 import {masterworkBorderPath, watermarkPath} from "@/lib/destiny/overlays";
 import {useSharedItemConstants} from "@/lib/destiny/item-defs";
 import {PlugTooltip} from "./PlugTooltip";
+import type {PlugObjective} from "@/lib/bungie/item-components";
 import {EnhancedPerkIcon, LoadingIcon} from "@/components/icons";
 
 /**
@@ -49,6 +51,11 @@ import {EnhancedPerkIcon, LoadingIcon} from "@/components/icons";
  *                 bonus d'ensemble inactifs) : le thème clair seul en pose un.
  * - `selected`  : ce socket est celui dont le sélecteur est ouvert
  * - `busy`      : requête en cours sur ce socket
+ * - `blocked`   : option que le jeu refuserait — déjà portée ailleurs sur
+ *                 l'objet, trop chère en énergie, ou catalyseur inachevé. Grisée, et son infobulle
+ *                 dit pourquoi ; l'appelant ne lui passe pas d'`onEquip`.
+ * - `objectives`: objectifs du plug sur l'objet, transmis à l'infobulle — la
+ *                 progression d'un catalyseur inachevé s'y affiche.
  *
  * Au survol, une infobulle détaille le plug. Elle est rendue dans un portail :
  * elle n'est donc pas rognée par l'infobulle d'objet qui la contient.
@@ -68,6 +75,9 @@ export function PlugIcon({
                              browseLabel,
                              selected = false,
                              busy = false,
+                             blocked,
+                             objectives,
+                             catalystPerks = true,
                          }: {
     hash: number;
     square?: boolean;
@@ -84,6 +94,11 @@ export function PlugIcon({
     browseLabel?: string;
     selected?: boolean;
     busy?: boolean;
+    blocked?: PlugBlock;
+    /** Objectifs du plug sur cet objet — voir `PlugTooltip` */
+    objectives?: readonly PlugObjective[];
+    /** Détailler les perks d'un catalyseur — voir `PlugTooltip` */
+    catalystPerks?: boolean;
 }) {
     // Une lecture par icône, sauf quand l'appelant a déjà chargé le lot :
     // le sélecteur d'un socket peut en aligner plusieurs centaines.
@@ -178,6 +193,7 @@ export function PlugIcon({
         clickable ? "plug-icon--equippable" : null,
         selected ? "plug-icon--selected" : null,
         busy ? "plug-icon--busy" : null,
+        blocked ? "plug-icon--equipped" : null,
     ]
         .filter(Boolean)
         .join(" ");
@@ -225,6 +241,7 @@ export function PlugIcon({
                 tabIndex={clickable ? 0 : undefined}
                 aria-label={clickable ? name : undefined}
                 aria-busy={busy || undefined}
+                aria-disabled={blocked ? true : undefined}
                 aria-expanded={onBrowse ? selected : undefined}
             >
                 {icon && (
@@ -305,6 +322,9 @@ export function PlugIcon({
                             typeLabel={typeLabel}
                             equippable={equippable}
                             browseLabel={browsable ? browseLabel : undefined}
+                            blocked={blocked}
+                            objectives={objectives}
+                            catalystPerks={catalystPerks}
                         />
                     </div>
                 </FloatingPortal>

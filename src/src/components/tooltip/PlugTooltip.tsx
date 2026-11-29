@@ -12,12 +12,16 @@ import {
   usePlugPerks,
 } from "@/lib/destiny/use-plug-description";
 import { isExoticCatalystPlug } from "@/lib/destiny/sockets";
+import type { PlugBlock } from "@/lib/destiny/plug-blocking";
 import { fragmentSlots } from "@/lib/destiny/subclass";
 import { BUNGIE_ROOT } from "@/lib/destiny/display";
 import { DestinySymbol } from "@/components/DestinySymbol";
 import { useHoverless } from "@/lib/ui/use-media-query";
 import { useClarityDescription } from "@/lib/clarity/use-clarity";
 import { ClarityInsight } from "./ClarityInsight";
+import { CatalystProgress } from "./CatalystProgress";
+import { isCatalystProgressPlug, isUnfinished } from "@/lib/destiny/catalyst";
+import type { PlugObjective } from "@/lib/bungie/item-components";
 
 /** Une ligne « +10 Stabilité » / « -5 Maniement ». */
 function StatLine({ statHash, value }: { statHash: number; value: number }) {
@@ -58,10 +62,24 @@ function StatLine({ statHash, value }: { statHash: number; value: number }) {
  * dans ses perks. Le catalyseur n'a pas à être achevé pour cela — c'est
  * justement avant de l'appliquer qu'on veut savoir ce qu'il apporte, que
  * l'infobulle soit celle de l'emplacement ou d'une option du sélecteur.
+ * Sauf dans les **colonnes de perks d'arme** (`catalystPerks` à faux) : les
+ * refontes (« Refit ») de Revision Zero ou de Vexcalibur y figurent comme une
+ * perk parmi d'autres, et leur infobulle répéterait sous la description la
+ * perk qu'elles confèrent. Rien dans leur définition ne les distingue d'un
+ * catalyseur ordinaire — c'est donc l'endroit où l'icône est posée qui
+ * décide, pas le plug.
+ *
+ * Un catalyseur **inachevé** montre en outre où en est son objectif, entre sa
+ * description et ses perks : c'est là qu'on regarde ce qu'il apporte, donc ce
+ * qu'il reste à faire pour l'obtenir. Les objectifs viennent de l'objet
+ * (`objectives`), la définition du plug ne connaissant pas l'avancement.
  *
  * `browseLabel` remplace ce pied lorsque le clic n'équipe pas mais **ouvre le
  * sélecteur** du socket — les mods, revêtements et ornements sont trop nombreux
  * pour être proposés dans l'infobulle elle-même.
+ *
+ * `blocked` remplace ce pied par le motif du refus : une option grisée sans
+ * explication passerait pour un défaut d'affichage.
  */
 export function PlugTooltip({
   hash,
@@ -69,12 +87,19 @@ export function PlugTooltip({
   typeLabel,
   equippable = false,
   browseLabel,
+  blocked,
+  objectives,
+  catalystPerks = true,
 }: {
   hash: number;
   table?: string;
   typeLabel?: string;
   equippable?: boolean;
   browseLabel?: string;
+  blocked?: PlugBlock;
+  objectives?: readonly PlugObjective[];
+  /** Détailler les perks d'un catalyseur — voir plus haut */
+  catalystPerks?: boolean;
 }) {
   const t = useTranslations("item");
   const hoverless = useHoverless();
@@ -89,8 +114,11 @@ export function PlugTooltip({
   // le hook va la chercher dans leurs perks associés.
   const description = usePlugDescription(def);
   // La définition n'est passée que pour un catalyseur : sans ce filtre, chaque
-  // infobulle de mod ouvrirait une lecture Dexie de plus pour rien.
-  const plugPerks = usePlugPerks(isExoticCatalystPlug(def) ? def : undefined);
+  // infobulle de mod ouvrirait une lecture Dexie de plus pour rien. Sur une
+  // colonne de perks d'arme, pas de lecture non plus — voir `catalystPerks`.
+  const plugPerks = usePlugPerks(
+    isExoticCatalystPlug(def) && catalystPerks ? def : undefined,
+  );
   // Clarity indexe ses descriptions par hash de plug, et seulement ceux de la
   // table des objets : une perk de sandbox homonyme n'a pas la même clé.
   const clarity = useClarityDescription(
@@ -99,6 +127,11 @@ export function PlugTooltip({
   );
 
   if (!def) return null;
+
+  const catalystObjectives =
+    isCatalystProgressPlug(def) && isUnfinished(objectives)
+      ? objectives
+      : undefined;
 
   const name = def.displayProperties?.name;
   const type = typeLabel ?? def.itemTypeDisplayName;
@@ -114,10 +147,14 @@ export function PlugTooltip({
         slots > 0 ||
         modifiers.length > 0 ||
         plugPerks.length > 0 ||
+        catalystObjectives ||
         clarity) && (
         <div className="plug-tooltip__body">
           {description && (
             <p className="plug-tooltip__description">{description}</p>
+          )}
+          {catalystObjectives && (
+            <CatalystProgress objectives={catalystObjectives} />
           )}
           {plugPerks.length > 0 && (
             <ul className="plug-tooltip__perks">
@@ -163,7 +200,13 @@ export function PlugTooltip({
         </div>
       )}
 
-      {(equippable || browseLabel) && (
+      {blocked && (
+        <p className="plug-tooltip__action plug-tooltip__action--blocked">
+          {t(`blocked.${blocked}`)}
+        </p>
+      )}
+
+      {!blocked && (equippable || browseLabel) && (
         <p className="plug-tooltip__action">
           {/* Le bouton de souris n'a rien à montrer à un doigt. Et au doigt,
               équiper demande un SECOND appui — le premier ouvre cette

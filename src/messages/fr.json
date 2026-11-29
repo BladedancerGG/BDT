@@ -313,6 +313,11 @@
       "base": "Base",
       "perks": "Attributs et mods",
       "total": "Total"
+    },
+    "blocked": {
+      "duplicate": "Déjà équipé dans un autre emplacement",
+      "energy": "Énergie d’armure insuffisante",
+      "catalyst": "Catalyseur non terminé"
     }
   },
   "search": {

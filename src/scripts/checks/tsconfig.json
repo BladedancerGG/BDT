@@ -38,6 +38,7 @@
     "progress.check.ts",
     "admin-filters.check.ts",
     "admin-sort.check.ts",
-    "clarity.check.ts"
+    "clarity.check.ts",
+    "plug-blocking.check.ts"
   ]
 }

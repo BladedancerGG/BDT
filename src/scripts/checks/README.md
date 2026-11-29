@@ -31,6 +31,7 @@ casse en silence.
 | `admin-filters.check.ts` | `lib/admin/filters.ts` (filtres des statistiques d'administration) |
 | `admin-sort.check.ts` | `lib/admin/sort.ts` (tri des statistiques d'administration) |
 | `clarity.check.ts` | `lib/clarity/format.ts` (allègement des descriptions de Clarity) |
+| `plug-blocking.check.ts` | `lib/destiny/plug-blocking.ts` (options grisées d’un sélecteur : doublons, énergie d’armure) |
 | `css-duplicates.py`    | la feuille de styles compilée (voir plus bas)  |
 
 ## Lancer
