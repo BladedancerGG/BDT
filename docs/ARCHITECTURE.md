@@ -1326,6 +1326,31 @@ context). Switching from a kinetic exotic to an energy one in snapshot order
 needed a stand-in for the first; equipping the slot's legendary kinetic weapon
 first pushes the exotic off for free.
 
+##### Vaulting what the group does not use
+
+With `vaultUnlistedGear` on (the default, *Loadouts* tab of the settings), a
+**whole-group** equip also sends to the vault every weapon and armor piece of
+the character that no slot of the group names — skipped slots included, they
+are still the group. Recreating one slot or equipping only its items does not:
+neither replaces the character's whole kit. Only the target character is swept,
+and only weapon and armor buckets (`planVaultSweep` in `equip.ts`, checked).
+
+The sweep comes in two waves, because the API cannot unequip:
+
+- items **stored** at plan time go first, right after the clears: they free the
+  inventory the group's items arrive in, where an eviction would otherwise pick
+  the least *valuable* item — possibly one a later slot still needs;
+- items **worn** at plan time go last, once the sequence has replaced them.
+
+Every sweep move carries `ifStored`: the runner skips it when the item is
+equipped **at send time**. Without it, freeing an equipped item makes the
+planner equip a stand-in nobody chose. A bucket the group never covers (no
+helmet anywhere) therefore keeps its item on. Sweep moves belong to no batch: a
+full vault has nothing to cancel.
+
+> Items brought in *during* the sequence — a stand-in fetched by the planner —
+> are not swept: the list is computed when queued, not at send time.
+
 ##### Perks a weapon no longer offers
 
 A snapshot records plug **hashes**, and a weapon changes its pool behind the
@@ -1861,6 +1886,7 @@ mirrors `sort.ts` / `grouping.ts`: pure modules first, React last.
 | `flags.ts` | the per-item flag masks the index computes and `filters.ts` reads. A module of its own so the latter stays pure |
 | `index-build.ts` | batched manifest reads: names of equipped plugs, stat deltas of mods, and everything an item only says through its plugs |
 | `loadout-index.ts` | where each item sits in the in-game loadouts. No manifest read: a loadout names its items by instance only |
+| `sources.ts` | `source:raid`, `source:vog`… over `sources.generated.ts`, DIM's source table |
 | `suggestions.ts` | autocompletion: the term under the caret → ranked completions |
 | `provider.tsx` | the only React part: debounce, evaluation over the whole profile, result set |
 
@@ -1886,11 +1912,27 @@ foundry by its `traitIds` (`foundry.hakke`), never by a displayed name. It is
 also why `is:adept` is missing: nothing in the manifest tells an Adept weapon
 apart other than the `(Adept)` in its translated name.
 
-**What is absent, and why.** `source:`, `season:` and `year:` would need the
+**What is absent, and why.** `season:` and `year:` would need the
 season-watermark table DIM keeps by hand; `catalyst:`, `is:craftable` and
 `is:patternunlocked` need the account's records; `is:vendor`, `maxstat*` and
 `is:maxpower` belong to a loadout optimiser this app does not have. None of that
 data is fetched, so the keywords are refused rather than answered wrongly.
+
+**`source:` borrows DIM's grouping.** The manifest ties an item to one precise
+source only — `sourceHash` on its `DestinyCollectibleDefinition`, reached
+through `collectibleHash` — and the only text naming it is translated. The
+families players type (`raid`, `dungeon`, `trials`, `vog`…) are a table DIM
+keeps by hand in d2-additional-info (MIT): each one lists `sourceHashes`, plus
+`itemHashes` for items with no collectible or a too-generic one, plus aliases.
+`scripts/extract-dim-sources.mjs` downloads it, reads it line by line without
+executing it, fails on any unexpected line, and writes
+`src/lib/search/sources.generated.ts` — run it again
+(`docker compose exec app node scripts/extract-dim-sources.mjs`) when a new
+season adds activities. The collectible table (12 255 rows, 8 MB) is projected
+down to `sourceHash` alone (470 KB) and only read, in one batched lookup, by a
+query that contains `source:`. Checked against manifest 245114: all 12 218
+items that carry a `collectibleHash` resolve it, and all 432 source hashes in
+DIM's table exist.
 
 **"Base stat" means before the mod sockets.** Checked against the manifest
 (version 244213): on Edge of Fate armour, mods, masterwork *and* tuning all sit

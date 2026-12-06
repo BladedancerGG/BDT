@@ -17,8 +17,11 @@
 import {
     planGroupEquip,
     planRequestCount,
+    planVaultSweep,
+    type CharacterGear,
     type GroupEquipContext,
 } from "../../src/lib/loadouts/groups/equip";
+import {BUCKET} from "../../src/lib/destiny/buckets";
 import {
     emptyGroupLoadout,
     type GroupLoadout,
@@ -390,5 +393,50 @@ check("la légendaire passe avant l'exotique",
 check("sans exotique, l'ordre de l'instantané demeure",
     planGroupEquip([full([{id: "a1", plugs: []}, {id: "a2", plugs: []}])], [], ctx)
         .slots[0].equip.map((item) => item.itemInstanceId), ["a1", "a2"]);
+
+// —— Le rangement au coffre ———————————————————————————————————
+section("rangement au coffre");
+
+const held = (id: string, bucketHash: number): CharacterGear => ({
+    item: {itemInstanceId: id, itemHash: 1},
+    bucketHash,
+});
+const ids = (items: {itemInstanceId: string}[]) =>
+    items.map((item) => item.itemInstanceId);
+
+// `a1` dans un emplacement, `a2` dans un autre — écarté faute d'apparence :
+// il fait pourtant partie du groupe.
+const sweepGroup = group([
+    full([{id: "a1", plugs: []}]),
+    {...full([{id: "a2", plugs: []}]), nameHash: INVALID_HASH},
+]);
+const sweep = planVaultSweep(
+    sweepGroup,
+    [
+        held("a1", BUCKET.KineticWeapons),
+        held("a2", BUCKET.Helmet),
+        held("w", BUCKET.PowerWeapons),
+        held("h", BUCKET.ClassArmor),
+        held("mail", BUCKET.Postmaster),
+        held("engram", BUCKET.Engrams),
+        held("ghost", BUCKET.GhostShells),
+    ],
+    [
+        held("a3", BUCKET.EnergyWeapons),
+        held("sub", BUCKET.Subclass),
+        held("art", BUCKET.Artifact),
+    ],
+);
+check("seules les armes et armures absentes du groupe partent d'abord",
+    ids(sweep.before), ["w", "h"]);
+check("un objet d'un emplacement écarté reste : il est du groupe",
+    ids(sweep.before).includes("a2"), false);
+check("les portés absents du groupe partent après, doctrine et artéfact exclus",
+    ids(sweep.after), ["a3"]);
+
+const sweptPlan = planGroupEquip(sweepGroup, [], ctx);
+check("le coût annoncé compte un transfert par objet rangé",
+    planRequestCount({...sweptPlan, vault: sweep}),
+    planRequestCount(sweptPlan) + 3);
 
 process.exit(report());

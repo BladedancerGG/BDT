@@ -19,6 +19,7 @@ import {
   STAT_TOTAL,
   normalizeText,
 } from "./keywords";
+import { SOURCE_KEYWORDS } from "./sources";
 
 export interface Suggestion {
   /** Ce qui remplacera le terme en cours de saisie */
@@ -128,6 +129,7 @@ const VOCABULARY: readonly string[] = [
   ...[...Object.keys(BREAKER_KEYWORDS), "intrinsic", STAT_ANY].map(
     (value) => `breaker:${value}`,
   ),
+  ...SOURCE_KEYWORDS.map((value) => `source:${value}`),
 ];
 
 // —— Le terme sous le curseur ————————————————————————————————————

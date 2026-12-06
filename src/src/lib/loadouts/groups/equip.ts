@@ -16,6 +16,9 @@ import type {QueuedItem} from "@/lib/actions/store";
 import {INVALID_HASH, isEmptyLoadout, isRealHash} from "../loadout";
 import type {LoadoutIdentifierHashes} from "../use-loadout-identifiers";
 import type {GroupLoadout} from "./types";
+// Chemin relatif et non alias : c'est une valeur, et `@/…` ne se résout pas
+// hors du bundler — les vérifications de `scripts/checks` l'exécutent.
+import {ARMOR_BUCKETS, WEAPON_BUCKETS} from "../../destiny/buckets";
 import {
     orderCost,
     orderEquipSlots,
@@ -70,6 +73,42 @@ export interface GroupEquipPlan {
      * les écrasements n'y sont pas : voir `planRequestCount`.
      */
     changes: number;
+    /**
+     * Armes et armures du personnage que le groupe ne cite pas, à ranger au
+     * coffre — absent quand le réglage est coupé. Voir `planVaultSweep`.
+     */
+    vault?: VaultSweep;
+}
+
+/** Une arme ou une armure du personnage, et l'emplacement qu'elle occupe. */
+export interface CharacterGear {
+    item: QueuedItem;
+    bucketHash: number;
+}
+
+/**
+ * Ce que le rangement envoie au coffre, en deux vagues.
+ *
+ * Deux et non une, parce que l'API ne sait pas déséquiper : un objet porté au
+ * moment du plan ne se range qu'une fois que la séquence l'a remplacé — si elle
+ * le remplace.
+ */
+export interface VaultSweep {
+    /**
+     * Stockés dès maintenant : rangés **avant** les équipements. Ils libèrent
+     * l'inventaire où arrivent les objets du groupe, qui sinon provoqueraient
+     * des évictions — et une éviction choisit le moins précieux, pas le moins
+     * utile : elle pouvait renvoyer au coffre un objet du groupe attendu par
+     * l'emplacement suivant.
+     */
+    before: QueuedItem[];
+    /**
+     * Portés au moment du plan : rangés **après** la séquence, et seulement si
+     * elle les a ôtés. Un emplacement que le groupe ne couvre jamais (aucun
+     * casque nulle part) laisse le sien en place — voir
+     * `QueuedMoveAction.ifStored`.
+     */
+    after: QueuedItem[];
 }
 
 /**
@@ -411,6 +450,39 @@ export function planGroupEquip(
 }
 
 /**
+ * Les armes et armures du personnage que le groupe ne cite nulle part.
+ *
+ * « Faire partie du groupe », c'est figurer dans **n'importe lequel** de ses
+ * emplacements, écartés compris : un emplacement ignoré faute d'apparence
+ * complète n'en reste pas moins le groupe, et ses objets n'ont pas à partir.
+ *
+ * Seuls les emplacements d'armes et d'armures sont balayés. Doctrine et
+ * artéfact ne quittent pas le personnage ; le Courrier, les engrammes et la
+ * personnalisation ne sont pas ce que l'utilisateur appelle son équipement.
+ */
+export function planVaultSweep(
+    groupLoadouts: readonly GroupLoadout[],
+    stored: readonly CharacterGear[],
+    equipped: readonly CharacterGear[],
+): VaultSweep {
+    const kept = new Set(
+        groupLoadouts.flatMap((loadout) =>
+            loadout.items.map((entry) => entry.itemInstanceId),
+        ),
+    );
+    const sweep = (gear: readonly CharacterGear[]) =>
+        gear
+            .filter(
+                ({item, bucketHash}) =>
+                    (WEAPON_BUCKETS.has(bucketHash) || ARMOR_BUCKETS.has(bucketHash)) &&
+                    !kept.has(item.itemInstanceId),
+            )
+            .map(({item}) => item);
+
+    return {before: sweep(stored), after: sweep(equipped)};
+}
+
+/**
  * Nombre de requêtes que le plan enverra, à peu près — pour le dire à l'avance.
  *
  * Un vidage et un écrasement par emplacement, plus ce que l'ordre choisi laisse
@@ -420,5 +492,10 @@ export function planGroupEquip(
  * confirmation.
  */
 export function planRequestCount(plan: GroupEquipPlan): number {
-    return plan.clear.length + plan.slots.length + plan.changes;
+    // Un transfert par objet rangé. Ceux de la seconde vague comptent aussi,
+    // bien qu'un emplacement non couvert les laisse en place : « environ ».
+    const sweep = plan.vault
+        ? plan.vault.before.length + plan.vault.after.length
+        : 0;
+    return plan.clear.length + plan.slots.length + plan.changes + sweep;
 }

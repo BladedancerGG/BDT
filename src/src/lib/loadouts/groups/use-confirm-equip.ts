@@ -2,6 +2,7 @@
 
 import {useCallback} from "react";
 import {useTranslations} from "next-intl";
+import {useSettings} from "@/lib/settings/store";
 import {planRequestCount} from "./equip";
 import type {GroupLoadout, LoadoutGroup} from "./types";
 import {useEquipGroup} from "./use-equip-group";
@@ -24,11 +25,16 @@ import {useEquipGroup} from "./use-equip-group";
 export function useConfirmEquipGroup(characterId: string | null) {
     const t = useTranslations("groups");
     const {plan, equip} = useEquipGroup(characterId);
+    const sweep = useSettings((s) => s.vaultUnlistedGear);
 
     return useCallback(
         async (group: LoadoutGroup): Promise<boolean> => {
-            const result = await plan(group);
+            const result = await plan(group, {sweep});
             if (!result) return false;
+
+            const vaulted = result.vault
+                ? result.vault.before.length + result.vault.after.length
+                : 0;
 
             const message = [
                 t("equipConfirm", {name: group.name}),
@@ -37,6 +43,7 @@ export function useConfirmEquipGroup(characterId: string | null) {
                     cleared: result.clear.length,
                     requests: planRequestCount(result),
                 }),
+                vaulted > 0 ? t("equipVault", {count: vaulted}) : null,
                 result.skipped.length > 0
                     ? t("equipSkipped", {count: result.skipped.length})
                     : null,
@@ -48,7 +55,7 @@ export function useConfirmEquipGroup(characterId: string | null) {
             equip(result);
             return true;
         },
-        [plan, equip, t],
+        [plan, equip, sweep, t],
     );
 }
 

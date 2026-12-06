@@ -106,6 +106,17 @@ export interface QueuedMoveAction extends QueuedActionBase {
   stackSize?: number;
   /** Refus détecté à la planification, avant tout envoi */
   failure?: MoveFailure;
+  /**
+   * Ne déplacer l'objet que s'il n'est **pas équipé** au moment de l'envoi ;
+   * sinon l'action se termine sans rien envoyer.
+   *
+   * Sans lui, libérer un objet équipé fait équiper un remplaçant à sa place —
+   * choisi par le planificateur, pas par l'utilisateur. C'est ce que demande
+   * le rangement qui suit l'équipement d'un groupe : envoyer au coffre ce qui
+   * est seulement *stocké*, sans jamais toucher à ce qui est porté. Voir
+   * `planVaultSweep`.
+   */
+  ifStored?: boolean;
 }
 
 /**
@@ -182,6 +193,8 @@ interface ActionQueueState {
       stackSize?: number;
       failure?: MoveFailure;
       batchId?: string;
+      /** Voir `QueuedMoveAction.ifStored` */
+      ifStored?: boolean;
     },
   ) => string;
 
@@ -280,6 +293,7 @@ export const useActionQueue = create<ActionQueueState>()((set) => ({
     stackSize,
     failure,
     batchId,
+    ifStored,
   }) => {
     const id = nextId("action");
     set((state) => ({
@@ -301,6 +315,7 @@ export const useActionQueue = create<ActionQueueState>()((set) => ({
           failure,
           createdAt: Date.now(),
           batchId,
+          ifStored,
         },
       ],
     }));

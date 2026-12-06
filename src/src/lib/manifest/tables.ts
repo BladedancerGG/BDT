@@ -26,6 +26,10 @@ export const MANIFEST_TABLES = [
     "DestinyObjectiveDefinition",
     // Types anti-champion (bloqueur, surchargé, implacable) : nom + icône
     "DestinyBreakerTypeDefinition",
+    // Collections : la source de chaque objet, pour `source:` dans la
+    // recherche. 8 Mo d'origine, réduits au seul `sourceHash` (voir
+    // projection.ts).
+    "DestinyCollectibleDefinition",
     // Identifiants des équipements sauvegardés en jeu : fond, glyphe et nom des
     // vignettes du panneau. Trois tables minuscules (moins de 10 Ko à elles
     // trois, une vingtaine d'entrées chacune) et sans displayProperties : leur

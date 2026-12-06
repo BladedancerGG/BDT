@@ -45,7 +45,13 @@ import {BackupRows} from "./BackupRows";
 import {RecoveryRow} from "./RecoveryRow";
 import {clearRescue} from "@/lib/loadouts/groups/rescue";
 
-type Category = "account" | "appearance" | "inventory" | "search" | "about";
+type Category =
+    | "account"
+    | "appearance"
+    | "inventory"
+    | "loadouts"
+    | "search"
+    | "about";
 
 /**
  * Onglets, dans l'ordre, et la clé de leur libellé — donnée depuis la racine
@@ -56,6 +62,7 @@ const CATEGORIES: Record<Category, string> = {
     account: "settings.categories.account",
     appearance: "settings.categories.appearance",
     inventory: "common.inventory",
+    loadouts: "common.loadouts",
     search: "settings.categories.search",
     about: "settings.categories.about",
 };
@@ -134,6 +141,7 @@ export function SettingsModal({open, onClose, bungieMembershipId, displayName,}:
                     )}
                     {category === "appearance" && <AppearancePanel/>}
                     {category === "inventory" && <InventoryPanel/>}
+                    {category === "loadouts" && <LoadoutsPanel/>}
                     {category === "search" && <SearchPanel/>}
                     {category === "about" && <AboutPanel/>}
                 </div>
@@ -592,6 +600,32 @@ function InventoryPanel() {
                     {t("sortReset")}
                 </button>
             </div>
+        </div>
+    );
+}
+
+/**
+ * Onglet « Équipements » : ce que font les gestes sur les groupes.
+ */
+function LoadoutsPanel() {
+    const t = useTranslations("settings.loadouts");
+    const vaultUnlisted = useSettings((s) => s.vaultUnlistedGear);
+    const setVaultUnlisted = useSettings((s) => s.setVaultUnlistedGear);
+
+    return (
+        <div className="settings__group">
+            <SettingRow
+                label={t("vaultUnlisted")}
+                hint={t("vaultUnlistedHint")}
+                htmlFor="setting-vault-unlisted"
+            >
+                <Toggle
+                    id="setting-vault-unlisted"
+                    checked={vaultUnlisted}
+                    onChange={setVaultUnlisted}
+                    label={t("vaultUnlisted")}
+                />
+            </SettingRow>
         </div>
     );
 }

@@ -162,6 +162,10 @@
         }
       }
     },
+    "loadouts": {
+      "vaultUnlisted": "Send unused gear to the vault",
+      "vaultUnlistedHint": "When equipping a whole group, weapons and armor in the character’s inventory that none of its slots uses are sent to the vault. What the character still wears at the end stays equipped."
+    },
     "search": {
       "historySize": "Remembered searches",
       "historySizeHint": "How many past searches the bar's chevron offers (0 to 30)",
@@ -379,6 +383,7 @@
     "selectHint": "Click one item per equipment slot, here or in the vault. Click it again to release it.",
     "equipConfirm": "Equip the group “{name}” on this character?",
     "equipSummary": "{slots} slot(s) will be equipped then saved, {cleared} cleared. About {requests} requests to Bungie, sent one at a time.",
+    "equipVault": "{count} weapon(s) or armor piece(s) not in the group will go to the vault.",
     "equipSkipped": "{count} slot(s) are skipped: their items are gone from the account, or their appearance is incomplete.",
     "colorLabel": "Group colour",
     "colorNone": "No colour",

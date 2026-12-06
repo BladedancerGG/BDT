@@ -14,12 +14,15 @@ import type { ProfileData } from "@/lib/bungie/use-profile";
 import type { ItemPlace } from "@/lib/destiny/moves";
 import { BUCKET } from "@/lib/destiny/buckets";
 import { useItemDefs } from "@/lib/destiny/item-defs";
+import { manifestDb } from "@/lib/manifest/db";
+import type { CollectibleDefinition } from "@/lib/destiny/types";
 import { useSettings, type SearchMissMode } from "@/lib/settings/store";
 import { parseQuery } from "./query";
 import { normalizeText } from "./keywords";
 import {
   compileQuery,
   queryNeedsIndex,
+  queryNeedsSources,
   type SearchItem,
 } from "./filters";
 import { buildSearchIndex, EMPTY_INDEX, type SearchIndex } from "./index-build";
@@ -70,6 +73,9 @@ export function matchKey(
 ): string {
   return itemInstanceId ?? `h${itemHash}`;
 }
+
+/** Sources des objets quand la requête n'en demande pas. */
+const EMPTY_SOURCES: ReadonlyMap<number, number> = new Map();
 
 /** Délai avant qu'une frappe ne devienne une recherche appliquée. */
 const DEBOUNCE_MS = 180;
@@ -149,11 +155,52 @@ export function SearchProvider({
     [needsIndex, ready, located, data.items, defs],
   );
 
+  // La source d'un objet est dans sa collection, une table que rien d'autre ne
+  // lit : on ne la parcourt que pour `source:`, une lecture groupée pour tous
+  // les objets du profil (quelques centaines de collections distinctes).
+  const needsSources = queryNeedsSources(parsed.node);
+  const sources = useLiveQuery(
+    async (): Promise<ReadonlyMap<number, number>> => {
+      if (!needsSources || !ready) return EMPTY_SOURCES;
+
+      const byCollectible = new Map<number, number[]>();
+      for (const { item } of located) {
+        const collectibleHash = defs.get(item.itemHash)?.collectibleHash;
+        if (!collectibleHash) continue;
+        const itemHashes = byCollectible.get(collectibleHash) ?? [];
+        itemHashes.push(item.itemHash);
+        byCollectible.set(collectibleHash, itemHashes);
+      }
+
+      const collectibles = [...byCollectible.keys()];
+      const rows = await manifestDb.definitions.bulkGet(
+        collectibles.map(
+          (hash) => ["DestinyCollectibleDefinition", hash] as [string, number],
+        ),
+      );
+
+      const out = new Map<number, number>();
+      rows.forEach((row, index) => {
+        const sourceHash = (row?.data as CollectibleDefinition | undefined)
+          ?.sourceHash;
+        if (!sourceHash) return;
+        for (const itemHash of byCollectible.get(collectibles[index]) ?? []) {
+          out.set(itemHash, sourceHash);
+        }
+      });
+      return out;
+    },
+    [needsSources, ready, located, defs],
+  );
+
   const value = useMemo<SearchValue>(() => {
     if (!parsed.node || parsed.errors.length > 0 || !ready) {
       return { matched: null, missMode, counts: null };
     }
     if (needsIndex && index === undefined) {
+      return { matched: null, missMode, counts: null };
+    }
+    if (needsSources && sources === undefined) {
       return { matched: null, missMode, counts: null };
     }
 
@@ -192,6 +239,7 @@ export function SearchProvider({
         name: normalizeText(def?.displayProperties?.name ?? ""),
         typeName: normalizeText(def?.itemTypeDisplayName ?? ""),
         description: normalizeText(def?.displayProperties?.description ?? ""),
+        sourceHash: sources?.get(item.itemHash),
       };
 
       if (predicate(searchItem)) {
@@ -213,6 +261,8 @@ export function SearchProvider({
     parsed,
     needsIndex,
     index,
+    needsSources,
+    sources,
     located,
     defs,
     data.items,

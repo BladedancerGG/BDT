@@ -12,7 +12,7 @@ import {
 } from "@/lib/bungie/profile-freshness";
 import { useItemDefs } from "@/lib/destiny/item-defs";
 import { useBucketCapacities } from "@/lib/destiny/use-bucket-capacities";
-import { applyStep, planMove } from "@/lib/destiny/moves";
+import { applyStep, locateItem, planMove } from "@/lib/destiny/moves";
 import {
   applyClearedLoadout,
   applyEquippedLoadout,
@@ -327,6 +327,18 @@ export function useActionRunner() {
       const snapshot = queryClient.getQueryData<ProfileData>(PROFILE_KEY);
       if (!snapshot) {
         setActionStatus(action.id, "error", "profile_missing");
+        return;
+      }
+
+      // Un objet porté au moment de l'envoi n'est pas à ranger : le libérer
+      // ferait équiper un remplaçant que personne n'a choisi. Jugé ici et non
+      // à la mise en file — les actions précédentes ont pu l'équiper ou
+      // l'ôter entre-temps.
+      if (
+        action.ifStored &&
+        locateItem(snapshot, action.itemInstanceId)?.place.kind === "equipped"
+      ) {
+        setActionStatus(action.id, "done");
         return;
       }
 

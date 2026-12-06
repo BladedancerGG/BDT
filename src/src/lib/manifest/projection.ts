@@ -17,6 +17,7 @@ import type {
     ClassDefinition,
     DamageTypeDefinition,
     BreakerTypeDefinition,
+    CollectibleDefinition,
     EquipableItemSetDefinition,
     InventoryBucketDefinition,
     InventoryItemDefinition,
@@ -64,6 +65,7 @@ export interface ManifestReads {
     DestinyEquipableItemSetDefinition: EquipableItemSetDefinition;
     DestinyObjectiveDefinition: ObjectiveDefinition;
     DestinyBreakerTypeDefinition: BreakerTypeDefinition;
+    DestinyCollectibleDefinition: CollectibleDefinition;
     DestinyLoadoutColorDefinition: LoadoutColorDefinition;
     DestinyLoadoutIconDefinition: LoadoutIconDefinition;
     DestinyLoadoutNameDefinition: LoadoutNameDefinition;
@@ -110,6 +112,7 @@ export const MANIFEST_PROJECTION = {
         inventory: {tierType: true, tierTypeName: true, bucketTypeHash: true},
         defaultDamageType: true,
         breakerType: true,
+        collectibleHash: true,
         talentGrid: {hudDamageType: true, buildName: true},
         equippingBlock: {equipableItemSetHash: true, ammoType: true},
         sockets: {
@@ -163,6 +166,8 @@ export const MANIFEST_PROJECTION = {
         uiLabel: true,
     },
     DestinyBreakerTypeDefinition: {displayProperties: DISPLAY_PROPERTIES, enumValue: true},
+    // 12 255 entrées réduites à leur source : de 8 Mo à 470 Ko.
+    DestinyCollectibleDefinition: {sourceHash: true},
     DestinyLoadoutColorDefinition: {colorImagePath: true},
     DestinyLoadoutIconDefinition: {iconImagePath: true},
     DestinyLoadoutNameDefinition: {name: true},

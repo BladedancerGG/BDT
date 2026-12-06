@@ -133,6 +133,12 @@ export interface InventoryItemDefinition {
    */
   breakerType?: number;
   /**
+   * Entrée de collection de l'objet (DestinyCollectibleDefinition) : c'est elle
+   * qui porte sa source, que lit `source:`. Présente sur 12 218 objets au
+   * relevé (manifeste 245114), et toujours résolue.
+   */
+  collectibleHash?: number;
+  /**
    * Présent sur les doctrines : `hudDamageType` porte leur élément
    * (`defaultDamageType` vaut toujours 0), `buildName` le couple élément/classe.
    */
@@ -162,6 +168,16 @@ export interface EquipableItemSetDefinition {
   /** Tous les objets de l'ensemble (5 emplacements × 3 classes) */
   setItems: number[];
   setPerks: { requiredSetCount: number; sandboxPerkHash: number }[];
+}
+
+/**
+ * Entrée de collection. On n'en lit que la source : `sourceHash` désigne une
+ * activité précise (510 valeurs distinctes au relevé), que la table de DIM
+ * regroupe en familles — voir `lib/search/sources.ts`. Le libellé
+ * (`sourceString`) est traduit, et donc inutilisable pour filtrer.
+ */
+export interface CollectibleDefinition {
+  sourceHash?: number;
 }
 
 export interface SandboxPerkDefinition {

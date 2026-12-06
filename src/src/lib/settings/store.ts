@@ -119,6 +119,11 @@ export interface SettingsState {
      */
     communityInsights: boolean;
     /**
+     * À l'équipement d'un groupe entier, ranger au coffre les armes et armures
+     * du personnage qu'aucun de ses emplacements ne cite. Voir `planVaultSweep`.
+     */
+    vaultUnlistedGear: boolean;
+    /**
      * Famille d'objets montrée par la vue d'inventaire — emplacements du
      * personnage comme contenu du coffre. Persistée comme le mode d'affichage :
      * on retrouve l'onglet quitté au rechargement.
@@ -180,6 +185,7 @@ export interface SettingsState {
     setShowOrnaments: (show: boolean) => void;
     setShowOriginalOnHover: (show: boolean) => void;
     setCommunityInsights: (enabled: boolean) => void;
+    setVaultUnlistedGear: (enabled: boolean) => void;
     setItemCategory: (category: ItemCategory) => void;
     setInventoryLayout: (layout: InventoryLayout) => void;
     setOwnClassArmor: (enabled: boolean) => void;
@@ -224,6 +230,7 @@ export function persistedSettings(state: SettingsState) {
         showOrnaments: state.showOrnaments,
         showOriginalOnHover: state.showOriginalOnHover,
         communityInsights: state.communityInsights,
+        vaultUnlistedGear: state.vaultUnlistedGear,
         itemCategory: state.itemCategory,
         inventoryLayout: state.inventoryLayout,
         ownClassArmor: state.ownClassArmor,
@@ -266,6 +273,7 @@ export function mergeSettings(
         columnsIconSizeAuto,
         loadoutIconSizeAuto,
         communityInsights,
+        vaultUnlistedGear,
         manifestLanguage,
         syncEnabled,
         ...rest
@@ -298,6 +306,11 @@ export function mergeSettings(
             typeof communityInsights === "boolean"
                 ? communityInsights
                 : current.communityInsights,
+        // Même tolérance : un cookie antérieur au réglage reçoit le défaut.
+        vaultUnlistedGear:
+            typeof vaultUnlistedGear === "boolean"
+                ? vaultUnlistedGear
+                : current.vaultUnlistedGear,
         columnsIconSizeAuto:
             typeof columnsIconSizeAuto === "boolean"
                 ? columnsIconSizeAuto
@@ -326,6 +339,7 @@ export const useSettings = create<SettingsState>()(
             showOrnaments: true,
             showOriginalOnHover: true,
             communityInsights: true,
+            vaultUnlistedGear: true,
             itemCategory: DEFAULT_ITEM_CATEGORY,
             inventoryLayout: DEFAULT_INVENTORY_LAYOUT,
             ownClassArmor: false,
@@ -355,6 +369,7 @@ export const useSettings = create<SettingsState>()(
             setShowOriginalOnHover: (showOriginalOnHover) =>
                 set({showOriginalOnHover}),
             setCommunityInsights: (communityInsights) => set({communityInsights}),
+            setVaultUnlistedGear: (vaultUnlistedGear) => set({vaultUnlistedGear}),
             setItemCategory: (itemCategory) => set({itemCategory}),
             setInventoryLayout: (inventoryLayout) => set({inventoryLayout}),
             setOwnClassArmor: (ownClassArmor) => set({ownClassArmor}),

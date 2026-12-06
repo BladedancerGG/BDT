@@ -39,6 +39,7 @@
     "admin-filters.check.ts",
     "admin-sort.check.ts",
     "clarity.check.ts",
-    "plug-blocking.check.ts"
+    "plug-blocking.check.ts",
+    "sources.check.ts"
   ]
 }

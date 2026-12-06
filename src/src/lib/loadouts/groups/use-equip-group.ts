@@ -14,7 +14,15 @@ import {upgradedPlug} from "@/lib/destiny/perk-upgrades";
 import {isFixedPlug, isMasterworkPlug} from "@/lib/destiny/sockets";
 import {TIER} from "@/lib/destiny/display";
 import {INVALID_HASH} from "../loadout";
-import {planGroupEquip, type GroupEquipContext, type GroupEquipPlan} from "./equip";
+import type {DestinyItemComponent} from "@/lib/bungie/profile";
+import type {QueuedItem} from "@/lib/actions/store";
+import {
+    planGroupEquip,
+    planVaultSweep,
+    type CharacterGear,
+    type GroupEquipContext,
+    type GroupEquipPlan,
+} from "./equip";
 import {emptyGroupLoadout, type GroupLoadout, type LoadoutGroup} from "./types";
 
 /** Référence stable pour les emplacements sans objet à signaler. */
@@ -246,6 +254,11 @@ export function useEquipGroup(characterId: string | null) {
             groupLoadouts: readonly GroupLoadout[],
             /** Vider les emplacements du jeu que la liste ne réécrit pas */
             clear: boolean,
+            /**
+             * Ranger au coffre les armes et armures que la liste ne cite pas.
+             * Voir `planVaultSweep`.
+             */
+            sweep = false,
         ): Promise<GroupEquipPlan | null> => {
             const profile = queryClient.getQueryData<ProfileData>(PROFILE_KEY);
             if (!profile || !characterId) return null;
@@ -268,20 +281,34 @@ export function useEquipGroup(characterId: string | null) {
                 loadLockedPlugs(groupLoadouts, profile.items),
             ]);
 
-            return planGroupEquip(
+            /** L'objet tel qu'il part en file — ses habillages pour la carte. */
+            const queued = (
+                item: DestinyItemComponent,
+                itemInstanceId: string,
+            ): QueuedItem => ({
+                itemHash: item.itemHash,
+                itemInstanceId,
+                state: item.state,
+                versionNumber: item.versionNumber,
+                gearTier: profile.items[itemInstanceId]?.instance?.gearTier,
+            });
+            const gear = (
+                list: readonly DestinyItemComponent[] | undefined,
+            ): CharacterGear[] =>
+                (list ?? []).flatMap((item) =>
+                    item.itemInstanceId
+                        ? [{item: queued(item, item.itemInstanceId), bucketHash: item.bucketHash}]
+                        : [],
+                );
+
+            const result = planGroupEquip(
                 groupLoadouts,
                 clear ? (profile.loadouts?.[characterId] ?? []) : [],
                 {
                     itemOf: (id) => {
                         const item = items.get(id);
                         if (!item?.itemInstanceId) return undefined;
-                        return {
-                            itemHash: item.itemHash,
-                            itemInstanceId: item.itemInstanceId,
-                            state: item.state,
-                            versionNumber: item.versionNumber,
-                            gearTier: profile.items[id]?.instance?.gearTier,
-                        };
+                        return queued(item, item.itemInstanceId);
                     },
                     socketsOf: (id) => profile.items[id]?.sockets ?? [],
                     resolvePlug,
@@ -294,14 +321,31 @@ export function useEquipGroup(characterId: string | null) {
                     isExotic: (itemHash) => exotics.has(itemHash),
                 },
             );
+            if (!sweep) return result;
+
+            // L'inventaire du personnage mêle le Courrier aux emplacements
+            // d'objets : `planVaultSweep` filtre par emplacement.
+            return {
+                ...result,
+                vault: planVaultSweep(
+                    groupLoadouts,
+                    gear(profile.inventory[characterId]),
+                    gear(profile.equipment[characterId]),
+                ),
+            };
         },
         [queryClient, characterId],
     );
 
-    /** Le plan du groupe entier, pour l'annoncer avant de l'engager. */
+    /**
+     * Le plan du groupe entier, pour l'annoncer avant de l'engager. `sweep`
+     * y ajoute le rangement au coffre de ce que le groupe ne cite pas — le
+     * seul geste qui le fasse : recréer un emplacement ou n'en équiper que les
+     * objets ne remplace pas tout l'équipement du personnage.
+     */
     const plan = useCallback(
-        (group: LoadoutGroup) =>
-            planLoadouts(group.loadouts, true),
+        (group: LoadoutGroup, {sweep = false}: {sweep?: boolean} = {}) =>
+            planLoadouts(group.loadouts, true, sweep),
         [planLoadouts],
     );
 
@@ -376,6 +420,21 @@ export function useEquipGroup(characterId: string | null) {
                 );
             }
 
+            // —— Ranger ce que le groupe ne cite pas. D'aucun lot : un refus
+            // (coffre plein) n'a rien à annuler, et `ifStored` garantit qu'aucun
+            // objet porté à l'envoi ne sera remplacé pour partir.
+            const toVault = (items: readonly QueuedItem[]) => {
+                for (const item of items) {
+                    enqueueMove({
+                        ...item,
+                        target: {kind: "vault"},
+                        steps: [],
+                        ifStored: true,
+                    });
+                }
+            };
+            toVault(result.vault?.before ?? []);
+
             for (const slot of result.slots) {
                 // `randomUUID` est disponible sans condition : Bungie refuse
                 // les redirections en HTTP, l'application n'est jamais servie
@@ -430,6 +489,10 @@ export function useEquipGroup(characterId: string | null) {
                     },
                 );
             }
+
+            // —— Ce que la séquence a ôté. Un objet resté porté (emplacement
+            // que le groupe ne couvre pas) est laissé en place à l'envoi.
+            toVault(result.vault?.after ?? []);
         },
         [queryClient, characterId, enqueueMove, insert, runLoadout],
     );

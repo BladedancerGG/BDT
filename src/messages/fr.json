@@ -162,6 +162,10 @@
         }
       }
     },
+    "loadouts": {
+      "vaultUnlisted": "Envoyer les objets absents du groupe vers le coffre",
+      "vaultUnlistedHint": "À l’équipement d’un groupe entier, les armes et armures de l’inventaire du personnage qu’aucun de ses emplacements n’utilise partent au coffre. Ce que le personnage porte encore à la fin reste équipé."
+    },
     "search": {
       "historySize": "Recherches mémorisées",
       "historySizeHint": "Nombre de recherches proposées par le chevron de la barre (0 à 30)",
@@ -379,6 +383,7 @@
     "selectHint": "Cliquez un objet par emplacement d’équipement, ici ou dans le coffre. Recliquez-le pour le relâcher.",
     "equipConfirm": "Équiper le groupe « {name} » sur ce personnage ?",
     "equipSummary": "{slots} emplacement(s) seront équipés puis enregistrés, {cleared} vidé(s). Environ {requests} requêtes vers Bungie, envoyées une à une.",
+    "equipVault": "{count} arme(s) ou armure(s) absente(s) du groupe partiront au coffre.",
     "equipSkipped": "{count} emplacement(s) sont ignorés : leurs objets ont disparu du compte, ou leur apparence est incomplète.",
     "colorLabel": "Couleur du groupe",
     "colorNone": "Aucune couleur",

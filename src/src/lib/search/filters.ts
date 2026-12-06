@@ -8,8 +8,8 @@
 // Le vocabulaire est celui de Destiny Item Manager, moins ce qui lui est propre
 // (étiquettes, listes de souhaits, notes) et n'a pas d'équivalent ici. En sont
 // également absents les filtres dont l'application ne charge pas la donnée :
-// `source:`, `season:`, `year:` (il faudrait la table des filigranes de saison,
-// tenue à la main chez DIM), `catalyst:`, `is:craftable` et `is:patternunlocked`
+// `season:`, `year:` (il faudrait la table des filigranes de saison, tenue à la
+// main chez DIM), `catalyst:`, `is:craftable` et `is:patternunlocked`
 // (les enregistrements du compte), `is:vendor`, `maxstat*` et `is:maxpower`
 // (l'optimiseur d'équipement). `is:adept` manque pour une autre raison : rien
 // dans le manifeste ne distingue une arme adepte autrement que par son nom, qui
@@ -26,6 +26,7 @@ import { ITEM_STATE } from "@/lib/destiny/overlays";
 import type { QueryNode } from "./query";
 import type { SearchIndexEntry } from "./index-build";
 import { SEARCH_FLAG } from "./flags";
+import { compileSource } from "./sources";
 import type { LoadoutIndex, LoadoutPlace } from "./loadout-index";
 import {
   AMMO_KEYWORDS,
@@ -61,6 +62,11 @@ export interface SearchItem {
   typeName: string;
   /** Description, normalisée */
   description: string;
+  /**
+   * Source de sa collection (`sourceHash`), pour `source:`. Lue seulement
+   * quand la requête en a besoin — voir `queryNeedsSources`.
+   */
+  sourceHash?: number;
 }
 
 export interface SearchContext {
@@ -798,6 +804,13 @@ function compileTerm(
     case "breaker":
       return compileBreaker(value);
 
+    case "source": {
+      const test = compileSource(value);
+      return test
+        ? (item) => test({ itemHash: item.item.itemHash, sourceHash: item.sourceHash })
+        : null;
+    }
+
     default:
       return null;
   }
@@ -898,5 +911,27 @@ export function queryNeedsIndex(node: QueryNode | null): boolean {
       }
       return false;
     }
+  }
+}
+
+/**
+ * La requête lit-elle la source des objets (`source:`) ?
+ *
+ * Même logique que pour l'index : la table des collections n'est lue que si
+ * un terme la demande.
+ */
+export function queryNeedsSources(node: QueryNode | null): boolean {
+  if (!node) return false;
+
+  switch (node.kind) {
+    case "and":
+    case "or":
+      return node.nodes.some(queryNeedsSources);
+    case "not":
+      return queryNeedsSources(node.node);
+    case "term":
+      return (
+        node.parts.length > 1 && normalizeKeyword(node.parts[0]) === "source"
+      );
   }
 }
