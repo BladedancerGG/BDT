@@ -530,6 +530,7 @@ export function ItemTooltip({
     onClose?: () => void;
 }) {
     const t = useTranslations("item");
+    const tCommon = useTranslations("common");
     // —— La définition vient du LOT, pas d'une requête à elle ————
     //
     // Le lot partagé (ItemDefsProvider) porte déjà la définition de tout ce que
@@ -715,7 +716,7 @@ export function ItemTooltip({
     if (!def) {
         return (
             <div className="item-tooltip item-tooltip--loading">
-                <span className="visually-hidden">{t("loading")}</span>
+                <span className="visually-hidden">{tCommon("loading")}</span>
                 <div className="item-tooltip__body">
                     <TooltipSkeleton kind="other"/>
                 </div>

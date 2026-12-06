@@ -43,6 +43,7 @@ import {
 import {APP_VERSION, SUPPORT_EMAIL, BUNGIE_PROFILE_URL} from "@/lib/app-info";
 import {BackupRows} from "./BackupRows";
 import {RecoveryRow} from "./RecoveryRow";
+import {ChangelogPanel} from "./ChangelogPanel";
 import {clearRescue} from "@/lib/loadouts/groups/rescue";
 
 type Category =
@@ -51,6 +52,7 @@ type Category =
     | "inventory"
     | "loadouts"
     | "search"
+    | "changelog"
     | "about";
 
 /**
@@ -64,6 +66,7 @@ const CATEGORIES: Record<Category, string> = {
     inventory: "common.inventory",
     loadouts: "common.loadouts",
     search: "settings.categories.search",
+    changelog: "settings.categories.changelog",
     about: "settings.categories.about",
 };
 
@@ -143,6 +146,7 @@ export function SettingsModal({open, onClose, bungieMembershipId, displayName,}:
                     {category === "inventory" && <InventoryPanel/>}
                     {category === "loadouts" && <LoadoutsPanel/>}
                     {category === "search" && <SearchPanel/>}
+                    {category === "changelog" && <ChangelogPanel/>}
                     {category === "about" && <AboutPanel/>}
                 </div>
             </div>

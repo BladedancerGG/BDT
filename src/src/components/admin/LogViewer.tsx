@@ -53,6 +53,7 @@ interface SearchResponse {
  */
 export function LogViewer() {
     const t = useTranslations("admin.logs");
+    const tCommon = useTranslations("common");
     const locale = useLocale();
 
     const [query, setQuery] = useState("");
@@ -189,7 +190,7 @@ export function LogViewer() {
 
             <p className="log-viewer__status" aria-live="polite">
                 {loading
-                    ? t("loading")
+                    ? tCommon("loading")
                     : failed
                         ? t("failed")
                         : truncated

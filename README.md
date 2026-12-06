@@ -118,6 +118,8 @@ If you only want to update the Next.js container run :
 make prod-update-next
 ```
 
+The settings changelog is exported from the git history by `make changelog`, which every build and start target already runs. Building with `docker compose` directly skips it, and the changelog then shows as unavailable.
+
 ## Administration and stats
 
 To access to the statistics and log pages, run the following commands :

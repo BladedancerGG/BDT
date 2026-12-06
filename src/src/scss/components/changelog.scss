@@ -1,0 +1,114 @@
+// Notes de changements (onglet des paramètres, voir ChangelogPanel.tsx) : une
+// carte par commit, en-tête (titre et date) séparé du corps par un filet, comme
+// sur la maquette.
+
+.changelog {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  &__status {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+  }
+
+  &__entry {
+    border: 2px solid var(--color-border);
+    border-radius: var(--radius);
+  }
+
+  &__header {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.75rem 1rem;
+  }
+
+  &__title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+
+  // Les messages de commit n'ont pas de majuscule initiale garantie. Sur le
+  // texte et non sur le titre : `::first-letter` ignore un conteneur flex, mais
+  // s'applique à ses enfants, que le flex rend blocs.
+  &__text::first-letter {
+    text-transform: uppercase;
+  }
+
+  // La famille du commit, sortie de son préfixe `feat:` / `fix:`
+  &__badge {
+    --badge-color: var(--color-text-muted);
+
+    padding: 0.0625rem 0.375rem;
+    border: 1px solid var(--badge-color);
+    border-radius: var(--radius-sm);
+    color: var(--badge-color);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+
+    &--feat {
+      --badge-color: var(--color-success);
+    }
+
+    &--fix {
+      --badge-color: var(--color-danger);
+    }
+
+    &--refactor {
+      --badge-color: var(--color-energy);
+    }
+  }
+
+  &__date {
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+  }
+
+  &__body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+    border-top: 2px solid var(--color-border);
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+
+  &__paragraph {
+    margin: 0;
+  }
+
+  &__list {
+    margin: 0;
+    padding-left: 1.25rem;
+    list-style: disc;
+
+    // Niveaux imbriqués : la puce change pour que la profondeur se lise
+    & & {
+      list-style: circle;
+    }
+
+    & & & {
+      list-style: square;
+    }
+  }
+
+  &__code {
+    padding: 0.0625rem 0.3125rem;
+    border-radius: var(--radius-sm);
+    background-color: var(--color-panel-alt);
+    font-size: 0.8125rem;
+  }
+}

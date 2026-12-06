@@ -17,7 +17,8 @@
     "share": "Share",
     "import": "Import",
     "expand": "Expand",
-    "collapse": "Collapse"
+    "collapse": "Collapse",
+    "loading": "Loading…"
   },
   "landing": {
     "description": "Manage your inventory and loadouts with ease",
@@ -61,6 +62,7 @@
       "account": "Account",
       "appearance": "Appearance",
       "search": "Search",
+      "changelog": "Changelog",
       "about": "About"
     },
     "account": {
@@ -188,6 +190,15 @@
       "clarityHint": "The extra details in perk and mod tooltips come from Clarity, a community database. Spotted a mistake? Report it on their Discord server.",
       "clarityWebsite": "Website",
       "clarityDiscord": "Discord"
+    },
+    "changelog": {
+      "unavailable": "The changelog is unavailable.",
+      "kinds": {
+        "feat": "New",
+        "fix": "Fix",
+        "refactor": "Improvement",
+        "other": "Misc"
+      }
     }
   },
   "actions": {
@@ -301,7 +312,6 @@
     "fragments": "Fragments"
   },
   "item": {
-    "loading": "Loading…",
     "communityInsights": "Clarity details",
     "loadingDetail": "Loading perks and mods…",
     "energy": "energy",
@@ -692,7 +702,6 @@
         "paused": "Paused",
         "error": "Connection lost, retrying…"
       },
-      "loading": "Loading…",
       "failed": "The logs could not be loaded.",
       "count": "{count, plural, =0 {No lines} one {# line} other {# lines}}",
       "truncated": "The {count} most recent matching lines",

@@ -29,6 +29,9 @@ src/prisma/*.db
 # Client généré (Prisma 7 l'écrit dans les sources) — régénéré au démarrage
 /src/src/generated/
 
+# Notes de changements, exportées par `make changelog`
+/src/public/changelog.txt
+
 # misc
 .DS_Store
 *.pem

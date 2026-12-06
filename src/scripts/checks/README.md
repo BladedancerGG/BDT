@@ -33,6 +33,7 @@ casse en silence.
 | `clarity.check.ts` | `lib/clarity/format.ts` (allègement des descriptions de Clarity) |
 | `plug-blocking.check.ts` | `lib/destiny/plug-blocking.ts` (options grisées d’un sélecteur : doublons, énergie d’armure) |
 | `sources.check.ts` | `lib/search/sources.ts` (filtre `source:` de la recherche, alias de DIM) |
+| `changelog.check.ts` | `lib/changelog/parse.ts` (notes de changements : préfixe, listes imbriquées) |
 | `css-duplicates.py`    | la feuille de styles compilée (voir plus bas)  |
 
 ## Lancer

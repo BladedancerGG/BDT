@@ -91,7 +91,8 @@ remplaçants), `lib/destiny/perk-upgrades.ts` (attributs améliorés et armes fa
 `lib/admin/filters.ts` / `lib/admin/sort.ts` (filtres et tri des statistiques d'administration),
 `lib/clarity/format.ts` (allègement des descriptions communautaires de Clarity),
 `lib/destiny/plug-blocking.ts` (options grisées d’un sélecteur de socket),
-et `lib/search/sources.ts` (filtre `source:` de la recherche),
+`lib/search/sources.ts` (filtre `source:` de la recherche),
+et `lib/changelog/parse.ts` (notes de changements, lues depuis l'export de `make changelog`),
 et contrôlent au passage les règles CSS qui se recouvrent.
 **Les lancer après toute modification de ces modules**, et y ajouter un cas quand un piège
 Destiny est écarté : c'est là que la logique se casse en silence. Voir

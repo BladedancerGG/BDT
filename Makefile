@@ -5,7 +5,7 @@
 .PHONY: prod-up prod-down prod-restart prod-build prod-logs prod-ps prod-migrate \
         prod-backup prod-restore prod-restart-next prod-build-next prod-cold-start prod-update \
         prod-update-next pull \
-        help start stop restart build up down app-shell db-shell backup restore \
+        help start stop restart build up down changelog app-shell db-shell backup restore \
         migrate generate studio lint clean reset
 
 # Cible par défaut (exécutée quand on tape juste "make")
@@ -14,7 +14,7 @@
 ## —— Docker ————————————————————————————————————————————————
 
 start: up ## Alias of "up"
-up: ## Starts the application and builds the containers if needed
+up: changelog ## Starts the application and builds the containers if needed
 	docker compose up
 
 stop: down ## Alias of "down"
@@ -24,8 +24,18 @@ down: ## Stops the application (application and DB data are saved)
 restart: ## Restarts the application
 	docker compose restart
 
-build: ## Builds the containers without starting the application
+build: changelog ## Builds the containers without starting the application
 	docker compose build
+
+# Notes de changements de l'onglet des paramètres. Ni le contexte de build ni le
+# conteneur ne voient .git (.dockerignore, montage de ./src seul) : l'historique
+# est donc exporté depuis l'hôte, avant chaque build ou démarrage, dans un fichier
+# statique ignoré par git. Séparateurs ASCII (0x1E entre commits, 0x1F entre
+# champs) plutôt que JSON : ni git ni le shell ne savent échapper une chaîne
+# JSON. Lu par src/src/lib/changelog/parse.ts. Sans merges : ils ne disent rien
+# à qui utilise le site.
+changelog: ## Exports the git history to the settings changelog (src/public/changelog.txt)
+	git log --no-merges --format='%h%x1f%cI%x1f%B%x1e' > src/public/changelog.txt
 
 ## —— Accès aux conteneurs ——————————————————————————————————
 
@@ -103,7 +113,7 @@ prod-down: ## Stops the production application
 prod-restart: ## Restarts the production application
 	$(COMPOSE_PROD) restart
 
-prod-build: ## Builds the containers for the production application
+prod-build: changelog ## Builds the containers for the production application
 	$(COMPOSE_PROD) build
 
 prod-migrate: ## Runs production database migrations
@@ -121,7 +131,7 @@ prod-restore: ## Restores a production database from a file (ex: make restore fi
 prod-restart-next: ## Restarts the next.js container only
 	$(COMPOSE_PROD) restart app
 
-prod-build-next: ## Builds the next.js container
+prod-build-next: changelog ## Builds the next.js container
 	$(COMPOSE_PROD) build app
 
 prod-cold-start: pull prod-build prod-up ## Pull latest version of, builds and starts all of the containers
