@@ -23,7 +23,7 @@
     "bungie-api-ts": "^5.10",
     "dexie": "^4.4",
     "dexie-react-hooks": "^4.4",
-    "next": "^16.4",
+    "next": "^16.5",
     "next-intl": "^4.14",
     "react": "^19.3",
     "react-dom": "^19.3",
