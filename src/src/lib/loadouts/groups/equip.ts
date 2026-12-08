@@ -68,6 +68,11 @@ export interface GroupEquipPlan {
     slots: PlannedGroupSlot[];
     skipped: SkippedGroupSlot[];
     /**
+     * Emplacements que le jeu porte **déjà** tels que le groupe les décrit :
+     * ni équipés, ni écrasés, ni vidés. Voir `matchesInGame`.
+     */
+    unchanged: number[];
+    /**
      * Requêtes que les équipements et les attributs demanderont, l'ordre choisi
      * pris en compte — un objet déjà en place n'en coûte aucune. Les vidages et
      * les écrasements n'y sont pas : voir `planRequestCount`.
@@ -341,6 +346,81 @@ function resolveGroupPlugs(
 }
 
 /**
+ * L'emplacement du jeu est-il déjà celui que le groupe décrit ?
+ *
+ * Le recréer coûterait ses équipements, ses attributs et un écrasement — soit
+ * souvent une dizaine de requêtes — pour réécrire exactement ce qui y est. Le
+ * cas est le plus courant qui soit : on rééquipe un groupe dont seuls un ou
+ * deux emplacements ont bougé depuis la dernière fois.
+ *
+ * « Identique » se juge sur **ce que la séquence imposerait**, pas sur une
+ * égalité brute des tableaux : un socket qu'elle ne fixe pas, elle ne le
+ * rétablirait pas non plus, et l'écrasement enregistrerait la valeur du jeu
+ * telle quelle. D'où, socket par socket, côté groupe :
+ *
+ *  - la sentinelle — socket non enregistré, colonne d'attributs d'une arme
+ *    façonnée oubliée à l'enregistrement, ou attribut que l'API ne laisse pas
+ *    changer (`resolveGroupPlugs` l'y a déjà ramené) — accepte tout ;
+ *  - sinon la valeur doit être celle du jeu, **après** `resolvePlug` : un
+ *    groupe enregistré avant qu'une arme soit améliorée porte l'ancien hash,
+ *    que le jeu, réenregistré depuis, a remplacé.
+ *
+ * Côté jeu, la sentinelle marque entre autres un socket à choix unique, dont le
+ * jeu n'écrit pas le vrai hash (voir `savedSockets`) : la valeur actuelle de
+ * l'objet en tient lieu.
+ *
+ * Les entrées `"0"` sont ignorées des deux côtés : le jeu en renvoie une par
+ * emplacement d'objet resté vide (voir `isEmptyLoadout`), et un instantané
+ * édité dans l'application ne les porte pas forcément.
+ *
+ * Tout écart, même bénin, fait recréer l'emplacement : se tromper dans ce sens
+ * ne coûte que des requêtes, dans l'autre il laisserait en jeu un équipement
+ * que le groupe ne décrit pas.
+ */
+function matchesInGame(
+    wanted: GroupLoadout,
+    inGame: DestinyLoadout | undefined,
+    socketsOf: GroupEquipContext["socketsOf"],
+): boolean {
+    if (!inGame || isEmptyLoadout(inGame)) return false;
+    if (
+        wanted.colorHash !== inGame.colorHash ||
+        wanted.iconHash !== inGame.iconHash ||
+        wanted.nameHash !== inGame.nameHash
+    ) {
+        return false;
+    }
+
+    const entries = (loadout: DestinyLoadout) =>
+        new Map(
+            loadout.items
+                .filter((entry) => entry.itemInstanceId !== "0")
+                .map((entry) => [entry.itemInstanceId, entry.plugItemHashes ?? []]),
+        );
+    const wantedItems = entries(wanted);
+    const gameItems = entries(inGame);
+    if (wantedItems.size !== gameItems.size) return false;
+
+    for (const [itemInstanceId, wantedPlugs] of wantedItems) {
+        const gamePlugs = gameItems.get(itemInstanceId);
+        if (!gamePlugs) return false;
+
+        const current = socketsOf(itemInstanceId);
+        const ok = wantedPlugs.every((plugItemHash, socketIndex) => {
+            if (plugItemHash === INVALID_HASH) return true;
+            const recorded = gamePlugs[socketIndex];
+            if (recorded === undefined || recorded === INVALID_HASH) {
+                return current[socketIndex] === plugItemHash;
+            }
+            return recorded === plugItemHash;
+        });
+        if (!ok) return false;
+    }
+
+    return true;
+}
+
+/**
  * Le plan complet d'un équipement de groupe.
  *
  * **Le vidage est restreint aux emplacements que le groupe ne remplit pas.**
@@ -351,6 +431,12 @@ function resolveGroupPlugs(
  *
  * Un emplacement que le groupe laisse vide n'apparaît donc que dans `clear` :
  * c'est le vidage qui produit son état final.
+ *
+ * **Un emplacement que le jeu porte déjà tel quel n'est pas recréé** (voir
+ * `matchesInGame`) : il n'est ni joué, ni vidé, et ne compte pas dans les
+ * sockets volatils — n'étant pas joué, il ne fait changer aucune valeur. Sans
+ * `characterLoadouts` (recréer un seul emplacement, n'en équiper que les
+ * objets), rien ne se compare : le geste est explicite, il est exécuté.
  */
 export function planGroupEquip(
     savedLoadouts: readonly GroupLoadout[],
@@ -364,7 +450,18 @@ export function planGroupEquip(
     );
     const slots: PlannedGroupSlot[] = [];
     const skipped: SkippedGroupSlot[] = [];
-    const volatiles = volatileSockets(groupLoadouts);
+
+    const unchanged = new Set(
+        groupLoadouts.flatMap((loadout, loadoutIndex) =>
+            !isEmptyLoadout(loadout) &&
+            matchesInGame(loadout, characterLoadouts[loadoutIndex], ctx.socketsOf)
+                ? [loadoutIndex]
+                : [],
+        ),
+    );
+    const volatiles = volatileSockets(
+        groupLoadouts.filter((_, loadoutIndex) => !unchanged.has(loadoutIndex)),
+    );
 
     /** Ce que chaque emplacement retenu coûte, pour en choisir l'ordre. */
     const costs: OrderedSlot[] = [];
@@ -374,6 +471,8 @@ export function planGroupEquip(
     groupLoadouts.forEach((loadout, loadoutIndex) => {
         // Le groupe laisse cet emplacement vide : le vidage suffit à l'y mettre.
         if (isEmptyLoadout(loadout)) return;
+        // Déjà en jeu tel quel : rien à équiper, rien à écraser.
+        if (unchanged.has(loadoutIndex)) return;
 
         const {colorHash, iconHash, nameHash} = loadout;
         if (
@@ -439,14 +538,26 @@ export function planGroupEquip(
     const ordered = order.map((index) => slots[index]);
     const changes = orderCost(costs, order, initial);
 
-    /** Les emplacements qu'un écrasement va de toute façon réécrire. */
-    const overwritten = new Set(slots.map((slot) => slot.loadoutIndex));
+    /**
+     * Les emplacements qu'un écrasement va de toute façon réécrire, et ceux
+     * déjà conformes — que le vidage détruirait.
+     */
+    const kept = new Set([
+        ...slots.map((slot) => slot.loadoutIndex),
+        ...unchanged,
+    ]);
 
     const clear = characterLoadouts.flatMap((loadout, index) =>
-        isEmptyLoadout(loadout) || overwritten.has(index) ? [] : [index],
+        isEmptyLoadout(loadout) || kept.has(index) ? [] : [index],
     );
 
-    return {clear, slots: ordered, skipped, changes};
+    return {
+        clear,
+        slots: ordered,
+        skipped,
+        unchanged: [...unchanged].sort((a, b) => a - b),
+        changes,
+    };
 }
 
 /**

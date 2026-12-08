@@ -36,6 +36,18 @@ export function useConfirmEquipGroup(characterId: string | null) {
                 ? result.vault.before.length + result.vault.after.length
                 : 0;
 
+            // Tout est déjà en jeu : une confirmation annonçant zéro requête
+            // n'aurait rien à faire accepter.
+            if (
+                result.slots.length === 0 &&
+                result.clear.length === 0 &&
+                vaulted === 0 &&
+                result.unchanged.length > 0
+            ) {
+                window.alert(t("equipUpToDate", {name: group.name}));
+                return false;
+            }
+
             const message = [
                 t("equipConfirm", {name: group.name}),
                 t("equipSummary", {
@@ -43,6 +55,9 @@ export function useConfirmEquipGroup(characterId: string | null) {
                     cleared: result.clear.length,
                     requests: planRequestCount(result),
                 }),
+                result.unchanged.length > 0
+                    ? t("equipUnchanged", {count: result.unchanged.length})
+                    : null,
                 vaulted > 0 ? t("equipVault", {count: vaulted}) : null,
                 result.skipped.length > 0
                     ? t("equipSkipped", {count: result.skipped.length})

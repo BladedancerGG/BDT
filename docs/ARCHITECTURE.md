@@ -1312,6 +1312,30 @@ identical — a `SnapshotLoadout` overwrites the slot it targets — and it save
 request per filled slot. Already-free slots are skipped for the same reason, and
 because `ClearLoadout` would refuse them.
 
+**A slot the game already holds exactly as the group saved it is left alone** —
+neither played nor cleared, and reported as such in the confirmation (`unchanged`,
+`matchesInGame` in `equip.ts`, checked). Re-equipping a group of which only one or
+two slots moved since last time used to pay a full set and a snapshot per slot to
+rewrite what was already there. "Exactly" means appearance (the three
+identifiers), the same set of items (order and the game's `"0"` filler entries
+ignored) and, socket by socket, **what the sequence would enforce**:
+
+- a sentinel on the group side — unrecorded socket, crafted weapon perk column,
+  locked plug (masterwork, catalyst) — matches anything: the sequence would not
+  restore it either, and the snapshot would record the game's value as it is;
+- otherwise the group value, **after** `resolvePlug`, must equal the game's: a
+  group saved before a weapon was enhanced holds the old hash, the game slot
+  re-saved since holds the enhanced one;
+- a sentinel on the game side is a single-choice socket (see `savedSockets`): the
+  item's current value stands in for it.
+
+Any other difference recreates the slot: erring that way only costs requests.
+A matching slot is not played, so it makes no socket volatile. The comparison
+only happens on a **whole-group** equip — recreating one slot or equipping its
+items passes no game slots, and is an explicit gesture: it runs. When every slot
+matches and there is nothing to clear or vault, the confirmation becomes a notice
+that there is nothing to do.
+
 **Each group slot is its own batch** (`batchId`). A failed step cancels the rest
 of *that* slot — its snapshot included, otherwise the half-equipped set would be
 recorded in game — and the following slots carry on. One batch for the whole
@@ -1508,8 +1532,8 @@ masterwork and artifice.
 > succeeded is left alone, since one does not cancel what is done.
 
 The cost is stated before it is incurred: the confirmation names how many slots
-will be equipped and cleared, roughly how many requests that is, and how many
-slots are skipped — their items gone from the account, or their appearance
+will be equipped and cleared, roughly how many requests that is, how many are
+already in game as saved, and how many slots are skipped — their items gone from the account, or their appearance
 incomplete (`SnapshotLoadout` demands all three identifiers).
 
 #### Editing a group

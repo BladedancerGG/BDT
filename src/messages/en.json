@@ -395,6 +395,8 @@
     "equipSummary": "{slots} slot(s) will be equipped then saved, {cleared} cleared. About {requests} requests to Bungie, sent one at a time.",
     "equipVault": "{count} weapon(s) or armor piece(s) not in the group will go to the vault.",
     "equipSkipped": "{count} slot(s) are skipped: their items are gone from the account, or their appearance is incomplete.",
+    "equipUnchanged": "{count} slot(s) are already in game exactly as the group saved them: left untouched.",
+    "equipUpToDate": "Every slot of the group “{name}” is already in game as saved: there is nothing to recreate.",
     "colorLabel": "Group colour",
     "colorNone": "No colour",
     "useEquipped": "Use the equipped items",

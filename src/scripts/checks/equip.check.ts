@@ -260,7 +260,9 @@ for (const [label, ids] of [
 // —— Le vidage ————————————————————————————————————————————————
 section("vidage des emplacements du personnage");
 
-const occupied = full([{id: "a1", plugs: []}]);
+// Un objet que le groupe ne cite pas : sinon l'emplacement 0 serait déjà
+// conforme, et ni joué ni vidé — voir « emplacements déjà en jeu ».
+const occupied = full([{id: "old", plugs: []}]);
 // Le personnage : 0, 1 et 3 occupés, 2 déjà libre.
 const character = [occupied, occupied, emptyGroupLoadout(), occupied];
 
@@ -288,6 +290,98 @@ check("personnage aux emplacements tous libres : rien à vider",
 // Un emplacement écarté N'EST PAS réécrit : il doit donc être vidé.
 check("un emplacement écarté est tout de même vidé",
     planGroupEquip([full([{id: "gone", plugs: []}])], [occupied], ctx).clear, [0]);
+
+// —— Les emplacements que le jeu porte déjà tels quels ————————————
+//
+// Les recréer coûtait équipements, attributs et écrasement pour réécrire
+// exactement ce qui y était. Ils ne sont ni joués, ni vidés.
+section("emplacements déjà en jeu");
+
+{
+    const wanted = full([{id: "a1", plugs: [100, 555, INVALID_HASH]}]);
+    const same = planGroupEquip([wanted], [wanted], ctx);
+    check("identique : ni joué", same.slots, []);
+    check("… ni vidé", same.clear, []);
+    check("… mais signalé", same.unchanged, [0]);
+    check("… et sans coût", planRequestCount(same), 0);
+
+    const at = (loadout: GroupLoadout, mutate: (l: GroupLoadout) => void) => {
+        const copy: GroupLoadout = JSON.parse(JSON.stringify(loadout));
+        mutate(copy);
+        return planGroupEquip([wanted], [copy], ctx);
+    };
+    check("autre nom : recréé",
+        at(wanted, (l) => { l.nameHash = 99; }).unchanged, []);
+    check("autre attribut : recréé",
+        at(wanted, (l) => { l.items[0].plugItemHashes[1] = 556; }).slots.length, 1);
+    check("objet en plus côté jeu : recréé",
+        at(wanted, (l) => { l.items.push({itemInstanceId: "a2", plugItemHashes: []}); })
+            .unchanged, []);
+    check("objet en moins côté jeu : recréé",
+        planGroupEquip(
+            [full([{id: "a1", plugs: []}, {id: "a2", plugs: []}])],
+            [full([{id: "a1", plugs: []}])], ctx).unchanged, []);
+
+    // La sentinelle côté groupe ne fixe rien : la séquence ne la rétablirait
+    // pas non plus (arme façonnée, pièce maîtresse, socket non enregistré).
+    check("sentinelle côté groupe : n'importe quelle valeur du jeu convient",
+        at(wanted, (l) => { l.items[0].plugItemHashes[2] = 12345; }).unchanged, [0]);
+
+    // Sentinelle côté jeu : socket à choix unique, la valeur de l'objet fait foi.
+    check("sentinelle côté jeu, objet portant la valeur voulue : conforme",
+        planGroupEquip([full([{id: "a1", plugs: [100]}])],
+            [full([{id: "a1", plugs: [INVALID_HASH]}])], ctx).unchanged, [0]);
+    check("sentinelle côté jeu, objet portant autre chose : recréé",
+        planGroupEquip([full([{id: "a1", plugs: [101]}])],
+            [full([{id: "a1", plugs: [INVALID_HASH]}])], ctx).unchanged, []);
+
+    // Les entrées « 0 » que le jeu renvoie pour un emplacement d'objet vide.
+    check("entrées « 0 » ignorées",
+        at(wanted, (l) => { l.items.push({itemInstanceId: "0", plugItemHashes: []}); })
+            .unchanged, [0]);
+    check("ordre des objets indifférent",
+        planGroupEquip(
+            [full([{id: "a1", plugs: []}, {id: "a2", plugs: []}])],
+            [full([{id: "a2", plugs: []}, {id: "a1", plugs: []}])], ctx).unchanged, [0]);
+
+    // Groupe enregistré avant l'amélioration de l'arme, jeu réenregistré après.
+    const upgraded: GroupEquipContext = {
+        ...ctx,
+        resolvePlug: (_, __, plug) => (plug === 555 ? 5550 : plug),
+    };
+    check("attribut amélioré depuis : comparé à sa version améliorée",
+        planGroupEquip([wanted],
+            [full([{id: "a1", plugs: [100, 5550, INVALID_HASH]}])], upgraded).unchanged,
+        [0]);
+
+    // Un emplacement libre côté jeu n'est conforme à rien.
+    check("emplacement du jeu libre : recréé",
+        planGroupEquip([wanted], [emptyGroupLoadout()], ctx).slots.length, 1);
+
+    // Sans emplacements du jeu (recréer un seul emplacement, n'équiper que
+    // ses objets), rien ne se compare : le geste est exécuté.
+    check("sans emplacements du jeu : rien de conforme",
+        planGroupEquip([wanted], [], ctx).unchanged, []);
+
+    // Mélange : 0 conforme, 1 à recréer, 2 libéré par le groupe.
+    const other = full([{id: "a2", plugs: [401]}]);
+    const mixed = planGroupEquip(group([wanted, other, undefined]),
+        [wanted, full([{id: "a2", plugs: [400]}]), other], ctx);
+    check("mélange : seul le différent est joué",
+        mixed.slots.map((s) => s.loadoutIndex), [1]);
+    check("mélange : seul celui que le groupe laisse vide est vidé", mixed.clear, [2]);
+    check("mélange : le conforme est signalé", mixed.unchanged, [0]);
+
+    // Un emplacement conforme n'est pas joué : il ne rend aucun socket volatil.
+    // Ici, sans lui, le socket 0 de la doctrine (400 en place) ne bouge pas,
+    // et l'attribut déjà en place reste écarté.
+    const sub400 = grenade(400);
+    const sub401 = grenade(401);
+    const notVolatile = planGroupEquip([sub401, sub400],
+        [sub401, emptyGroupLoadout()], SUBCLASS);
+    check("un conforme ne rend aucun socket volatil",
+        notVolatile.slots.map((s) => [s.loadoutIndex, s.plugs.length]), [[1, 0]]);
+}
 
 // —— Le coût annoncé ————————————————————————————————————————————
 section("coût annoncé");
