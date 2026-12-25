@@ -133,22 +133,33 @@ export function scheduleGroupsPush(groups: readonly LoadoutGroup[]): void {
  * délai.
  *
  * `sendBeacon` et non `fetch` : c'est le seul envoi que le navigateur promet de
- * mener à bien après le retrait de la page.
+ * mener à bien après le retrait de la page. Mais la spécification le plafonne à
+ * 64 Ko, soit un ou deux groupes : au-delà, Chrome le refuse (`false`) là où
+ * Firefox a longtemps laissé passer. L'envoi ordinaire prend alors le relais.
+ * Il aboutit si l'onglet n'est que masqué ; si la page meurt avant lui, la
+ * fusion au prochain chargement rattrape la modification par sa date.
  */
 export function flushGroupsPush(): void {
     if (!pending) return;
-    const body = JSON.stringify({groups: pending});
+    const groups = pending;
+    const body = JSON.stringify({groups});
     cancelPending();
+    let sent = false;
     try {
-        const sent = navigator.sendBeacon(
+        sent = navigator.sendBeacon(
             "/api/loadout-groups",
             new Blob([body], {type: "application/json"}),
         );
-        if (sent) pending = null;
     } catch {
-        // Rien à faire de plus ici : la liste reste dans `pending`, et la fusion
-        // au prochain chargement la rattrapera par sa date.
+        // Traité comme un refus, juste en dessous.
     }
+    if (sent) {
+        pending = null;
+        return;
+    }
+    // Le minuteur vient d'être annulé : sans ce relais, un onglet masqué puis
+    // rouvert n'enverrait plus rien avant la modification suivante.
+    void pushGroups(groups);
 }
 
 /** Efface la sauvegarde du compte. Le stockage local n'est pas touché. */

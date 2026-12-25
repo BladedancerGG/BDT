@@ -12,10 +12,14 @@ import {isLoadoutGroupArray} from "@/lib/loadouts/groups/types";
  * groupe illisible s'équipe. Autant le refuser au dépôt.
  *
  * Le plafond, lui, est bien plus haut que celui des préférences : un groupe
- * porte un instantané complet par emplacement, soit quelques dizaines de Ko à
- * lui seul.
+ * porte un instantané complet par emplacement, soit une quarantaine de Ko à lui
+ * seul (vingt emplacements, dix objets, douze attributs). À 512 Ko, une
+ * douzaine de groupes, tous personnages confondus, suffisait à se voir refuser
+ * chaque envoi par un 413. Il est désormais aligné sur le quota usuel du
+ * stockage local (5 Mo par origine) : une liste que le navigateur sait garder
+ * doit pouvoir se synchroniser, et le plafond n'arrête plus que l'abus.
  */
-const MAX_BYTES = 512 * 1024;
+const MAX_BYTES = 5 * 1024 * 1024;
 
 /**
  * GET /api/loadout-groups — la sauvegarde du compte.

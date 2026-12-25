@@ -1233,7 +1233,16 @@ a reload — a hot reload in development lands inside it every time, which is wh
 "I edit the code and my groups are gone" was a reproducible sentence.
 `flushGroupsPush` sends what is still pending on `pagehide` and on the tab being
 hidden, over `sendBeacon` (hence the route's `POST`, the only method a beacon
-speaks).
+speaks). The spec caps a beacon at 64 KB — one or two groups: Chrome refuses
+anything larger, Firefox has long let it through. A refused beacon falls back to
+the ordinary `PUT`, which completes when the tab is merely hidden; if the page
+dies first, the merge on the next load catches up.
+
+**The cap was within reach of ordinary use.** A full group weighs about 40 KB,
+so the original 512 KB answered 413 from about thirteen groups on, all characters
+combined — and only in the browser whose localStorage held them, the others
+still reading the older, smaller account copy. It is now 5 MB, the usual
+localStorage quota: whatever a browser can keep, it can sync.
 
 Two backstops sit under all of it:
 

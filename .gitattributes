@@ -1,0 +1,7 @@
+# Ces fichiers sont lus par des outils Linux, dans le conteneur ou sous WSL : en CRLF,
+# `sh` lit « set -e\r » et refuse de démarrer (« illegal option - »). On impose donc LF
+# ici, quel que soit le `core.autocrlf` de la machine.
+*.sh          text eol=lf
+Makefile      text eol=lf
+Dockerfile    text eol=lf
+Caddyfile*    text eol=lf

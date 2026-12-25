@@ -37,7 +37,12 @@
     "eslint": "^9.39",
     "eslint-config-next": "^16.4",
     "prisma": "^7.10",
-    "sass": "^1.106",
+    "sass": "^2.3",
     "typescript": "^5.9"
+  },
+  "overrides": {
+    "next": {
+      "sass": "$sass"
+    }
   }
 }
